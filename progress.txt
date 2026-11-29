@@ -1,0 +1,3 @@
+[2026-11-30] Initialized RADIATOR-FACTORY-ERP with React 19, TypeScript 6, Tailwind v4, Zustand, Zod, GSAP, Vitest, and ESLint.
+[2026-11-30] Implemented pure domain engines (costing, inventory G1-G5 fallback, auto-ledger, analytics/forecasting) and full Cadra UI shell.
+[2026-11-30] Added Supabase RLS schema, pgTAP security tests, GitHub Actions CI security gate, and Vercel CSP/security headers.

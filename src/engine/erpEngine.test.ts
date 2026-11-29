@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest';
+import { computeLineAmounts, computeWeightedAverageCost } from './costing';
+import {
+  filterProducts,
+  getStockValuation,
+  getTotalStock,
+  planGodamFulfillment,
+} from './inventory';
+import {
+  computeCashDrawerSummary,
+  computeCustomerBalance,
+  computeDailyReceivables,
+} from './ledger';
+import {
+  computeCustomerProfitAnalysis,
+  computeMonthlySummary,
+  computeProductForecasting,
+} from './analytics';
+import {
+  Customer,
+  ExpenseRecord,
+  Invoice,
+  LedgerEntry,
+  Product,
+  TransferStockSchema,
+} from '../schemas/erpSchemas';
+
+const sampleProduct: Product = {
+  id: 'p-king-4r',
+  sku: 'KNG-26-4R',
+  brand: 'King',
+  name: '26" 2x25 4 Row Radiator',
+  category: 'Radiator',
+  size: '26" 2x25',
+  rows: '4 Row',
+  unitMode: 'pc',
+  avgCost: 51111,
+  sellPrice: 53000,
+  kgPerPc: 14,
+  reorderPoint: 5,
+  stockByGodam: { G1: 3, G2: 3, G3: 11, G4: 1, G5: 0 },
+  batches: [],
+};
+
+const sampleTank: Product = {
+  id: 'p-tank-50',
+  sku: 'TNK-50-KG',
+  brand: 'Force',
+  name: 'Heavy Brass Radiator Tank',
+  category: 'Tank',
+  size: '50-500kg',
+  unitMode: 'kg',
+  avgCost: 2200,
+  sellPrice: 2600,
+  kgPerPc: 10,
+  reorderPoint: 10,
+  stockByGodam: { G1: 20, G2: 10, G3: 0, G4: 0, G5: 0 },
+  batches: [],
+};
+
+describe('Costing & Weighted Average Engine', () => {
+  it('computes exact moving weighted average cost per handwritten spec', () => {
+    // 8 units @ 50,000 = 400,000 + 10 units @ 52,000 = 520,000 => 920,000 / 18 = 51,111
+    const avg = computeWeightedAverageCost(8, 50000, 10, 52000);
+    expect(avg).toBe(51111);
+  });
+
+  it('handles zero existing stock safely without division by zero', () => {
+    expect(computeWeightedAverageCost(0, 0, 5, 48000)).toBe(48000);
+    expect(computeWeightedAverageCost(0, 0, 0, 0)).toBe(0);
+  });
+
+  it('calculates per-piece and per-kg line totals and profit', () => {
+    const pcRes = computeLineAmounts({
+      unitMode: 'pc',
+      qty: 2,
+      weightKg: 0,
+      sellRate: 53000,
+      avgCost: 50000,
+    });
+    expect(pcRes.lineTotal).toBe(106000);
+    expect(pcRes.lineProfit).toBe(6000);
+
+    const kgRes = computeLineAmounts({
+      unitMode: 'kg',
+      qty: 5,
+      weightKg: 50,
+      sellRate: 2600,
+      avgCost: 2200,
+    });
+    expect(kgRes.billableUnits).toBe(50);
+    expect(kgRes.lineTotal).toBe(130000);
+    expect(kgRes.lineProfit).toBe(20000);
+  });
+});
+
+describe('Multi-Godam Inventory & Fallback Fulfillment', () => {
+  it('sums stock across G1-G5 and evaluates total valuation', () => {
+    expect(getTotalStock(sampleProduct)).toBe(18);
+    const val = getStockValuation([sampleProduct, sampleTank]);
+    expect(val.totalUnits).toBe(48);
+    expect(val.totalAmount).toBe(18 * 51111 + 30 * 10 * 2200);
+  });
+
+  it('plans automatic multi-godam fallback when preferred godam is short', () => {
+    const plan = planGodamFulfillment(sampleProduct, 'G1', 5);
+    expect(plan.canFulfill).toBe(true);
+    expect(plan.requiresFallback).toBe(true);
+    expect(plan.slices).toEqual([
+      { godam: 'G1', qty: 3 },
+      { godam: 'G2', qty: 2 },
+    ]);
+  });
+
+  it('detects shortfall cleanly when total factory stock is insufficient', () => {
+    const plan = planGodamFulfillment(sampleProduct, 'G1', 25);
+    expect(plan.canFulfill).toBe(false);
+    expect(plan.shortfall).toBe(7);
+  });
+
+  it('filters products by brand, size, category, and godam', () => {
+    const res = filterProducts([sampleProduct, sampleTank], {
+      brand: 'King',
+      category: 'Radiator',
+      godam: 'G3',
+    });
+    expect(res).toHaveLength(1);
+    expect(res[0].id).toBe('p-king-4r');
+  });
+});
+
+describe('Ledger, Daily Receivables & Cash Drawer', () => {
+  const customer: Customer = {
+    id: 'c-naeem',
+    name: 'Naeem Quetta',
+    city: 'Quetta',
+    isWalking: false,
+    openingReceivable: 0,
+  };
+
+  const entries: LedgerEntry[] = [
+    {
+      id: 'l1',
+      date: '2026-11-28',
+      partyId: 'c-naeem',
+      partyName: 'Naeem Quetta',
+      partyType: 'Customer',
+      entryType: 'Bill',
+      method: 'Ledger',
+      debit: 500000,
+      credit: 0,
+      note: 'INV-101',
+    },
+    {
+      id: 'l2',
+      date: '2026-11-29',
+      partyId: 'c-naeem',
+      partyName: 'Naeem Quetta',
+      partyType: 'Customer',
+      entryType: 'Payment',
+      method: 'Cash',
+      debit: 0,
+      credit: 120000,
+      note: 'Cash installment 1',
+    },
+    {
+      id: 'l3',
+      date: '2026-11-29',
+      partyId: 'c-naeem',
+      partyName: 'Naeem Quetta',
+      partyType: 'Customer',
+      entryType: 'Payment',
+      method: 'Bank',
+      debit: 0,
+      credit: 80000,
+      note: 'Bank transfer 2',
+    },
+    {
+      id: 'l4',
+      date: '2026-11-29',
+      partyId: 'c-naeem',
+      partyName: 'Naeem Quetta',
+      partyType: 'Customer',
+      entryType: 'Payment',
+      method: 'Cash',
+      debit: 0,
+      credit: 50000,
+      note: 'Cash installment 3',
+    },
+    {
+      id: 'l5',
+      date: '2026-11-29',
+      partyId: 'c-walk',
+      partyName: 'Walking Customer',
+      partyType: 'Walking',
+      entryType: 'Payment',
+      method: 'Cash',
+      debit: 0,
+      credit: 100000,
+      note: 'Counter cash',
+    },
+  ];
+
+  const expenses: ExpenseRecord[] = [
+    {
+      id: 'e1',
+      date: '2026-11-29',
+      title: 'Brazing Gas & Flux',
+      category: 'Materials & Consumables',
+      amount: 15000,
+      method: 'Cash',
+    },
+  ];
+
+  it('tracks exact Naeem Quetta ledger balance (5 lac - 2.5 lac = 2.5 lac)', () => {
+    const bal = computeCustomerBalance(customer, entries);
+    expect(bal.totalBilled).toBe(500000);
+    expect(bal.totalPaid).toBe(250000);
+    expect(bal.netReceivable).toBe(250000);
+    expect(bal.advanceCredit).toBe(0);
+  });
+
+  it('separates daily walking vs ledger collections and updates cash drawer', () => {
+    const daily = computeDailyReceivables(entries, '2026-11-29');
+    expect(daily.walkingCollectedToday).toBe(100000);
+    expect(daily.ledgerCollectedToday).toBe(250000);
+    expect(daily.totalCollectedToday).toBe(350000);
+
+    const drawer = computeCashDrawerSummary(50000, 100000, entries, expenses);
+    expect(drawer.cashInDrawer).toBe(50000 + 120000 + 50000 + 100000 - 15000);
+    expect(drawer.bankBalance).toBe(100000 + 80000);
+  });
+});
+
+describe('Analytics, Forecasting & Security Schema Validation', () => {
+  const invoices: Invoice[] = [
+    {
+      id: 'INV-1',
+      date: '2026-11-28',
+      customerId: 'c-naeem',
+      customerName: 'Naeem Quetta',
+      isWalking: false,
+      paymentMethod: 'Credit',
+      paidAmount: 250000,
+      subtotal: 500000,
+      totalProfit: 45000,
+      lines: [
+        {
+          productId: 'p-king-4r',
+          productName: '26" 2x25 4 Row Radiator',
+          brand: 'King',
+          size: '26" 2x25',
+          godam: 'G1',
+          unitMode: 'pc',
+          qty: 10,
+          weightKg: 0,
+          sellRate: 50000,
+          avgCostSnapshot: 45500,
+          lineTotal: 500000,
+          lineProfit: 45000,
+        },
+      ],
+    },
+  ];
+
+  it('computes customer-wise profit, hot product forecast, and monthly summary', () => {
+    const custProfits = computeCustomerProfitAnalysis(invoices, '2026-11');
+    expect(custProfits[0].profit).toBe(45000);
+    expect(custProfits[0].marginPct).toBe(9.0);
+
+    const forecast = computeProductForecasting(invoices, [sampleProduct], {
+      startDate: '2026-11-01',
+      endDate: '2026-11-30',
+    });
+    expect(forecast[0].unitsSold).toBe(10);
+
+    const summary = computeMonthlySummary({
+      invoices,
+      products: [sampleProduct],
+      customers: [{ id: 'c-naeem', name: 'Naeem Quetta', city: 'Quetta', isWalking: false, openingReceivable: 0 }],
+      ledgerEntries: [],
+      expenses: [{ id: 'x1', date: '2026-11-28', title: 'Labor', category: 'Factory Labor', amount: 12000, method: 'Cash' }],
+      openingPayable: 25000,
+      monthPrefix: '2026-11',
+    });
+    expect(summary.netProfit).toBe(33000);
+    expect(summary.totalPayables).toBe(25000);
+  });
+
+  it('rejects invalid transfer inputs via Zod validation (negative test)', () => {
+    const sameGodam = TransferStockSchema.safeParse({
+      productId: 'p-king-4r',
+      fromGodam: 'G1',
+      toGodam: 'G1',
+      qty: 5,
+    });
+    expect(sameGodam.success).toBe(false);
+
+    const negQty = TransferStockSchema.safeParse({
+      productId: 'p-king-4r',
+      fromGodam: 'G1',
+      toGodam: 'G2',
+      qty: -3,
+    });
+    expect(negQty.success).toBe(false);
+  });
+});

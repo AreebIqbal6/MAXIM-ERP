@@ -1,0 +1,12 @@
+# Cadra — Radiator Factory ERP
+
+Industrial Manufacturing & Wholesale Distribution ERP engineered for radiator, brass/plastic tank, and hose pipe operations.
+
+## Core Capabilities
+- Multi-Godam Inventory (G1–G5) with live bin-capacity matrix
+- Batch Weighted Average Costing & exact per-invoice profit tracking
+- Dual-unit pricing & stock control (per-piece and per-kg)
+- Multi-godam fallback & split fulfillment during invoicing
+- Walking customer & named party Auto-Ledgers (Receivable, Payable, Cash, Advance)
+- Cash Drawer & Expense Sheet tracking
+- Customer-wise profit analysis, product demand forecasting, and monthly summary

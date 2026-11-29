@@ -1,0 +1,256 @@
+import React, { useEffect, useState } from 'react';
+import { MagnifyingGlass, X } from '@phosphor-icons/react';
+import { GODAM_IDS, GodamId } from '../schemas/erpSchemas';
+import { useErpStore } from '../store/useErpStore';
+import { MainNavId } from './TopNav';
+
+export type ModalType = null | 'search' | 'transfer';
+
+interface AppModalsProps {
+  modal: ModalType;
+  onClose: () => void;
+  onNavigate: (nav: MainNavId) => void;
+  onShowToast: (msg: string) => void;
+}
+
+export const AppModals: React.FC<AppModalsProps> = ({
+  modal,
+  onClose,
+  onNavigate,
+  onShowToast,
+}) => {
+  const { products, transferStock } = useErpStore();
+  const [query, setQuery] = useState('');
+  const [productId, setProductId] = useState(products[0]?.id ?? '');
+  const [fromGodam, setFromGodam] = useState<GodamId>('G3');
+  const [toGodam, setToGodam] = useState<GodamId>('G1');
+  const [qty, setQty] = useState('2');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && modal) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modal, onClose]);
+
+  if (!modal) return null;
+
+  const quickLinks: { label: string; sub: string; nav: MainNavId }[] = [
+    { label: 'New Invoice · Walking & Party Billing', sub: 'Multi-godam fallback & dual pc/kg units', nav: 'invoices' },
+    { label: 'Godams G1–G5 & Stock Valuation', sub: 'Weighted avg cost, search & filter', nav: 'stock' },
+    { label: 'Auto-Ledgers & Daily Receivable', sub: 'Naeem Quetta, Cash, Bank, Advance', nav: 'ledgers' },
+    { label: 'Cash Drawer & Expense Sheet', sub: 'Live drawer balance & factory vouchers', nav: 'cash' },
+    { label: 'Forecasting, Evaluation & Monthly Summary', sub: 'Customer-wise profit & hot products', nav: 'reporting' },
+  ];
+
+  const matchingProducts = query.trim()
+    ? products.filter((p) =>
+        `${p.brand} ${p.name} ${p.size} ${p.category}`.toLowerCase().includes(query.toLowerCase())
+      )
+    : [];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[3px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg cadra-card p-5 shadow-[var(--shadow-dock)] animate-[modalIn_180ms_cubic-bezier(0.23,1,0.32,1)]"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
+        {modal === 'search' && (
+          <div>
+            <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
+              <MagnifyingGlass size={17} className="text-[var(--text-muted)]" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search Brand, Size (26&quot; 2x25), 4 Row, Godam, or Module..."
+                className="flex-1 bg-transparent text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border-none outline-none"
+              />
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close search"
+                className="p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-1 max-h-72 overflow-y-auto">
+              {matchingProducts.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    onNavigate('stock');
+                    onClose();
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer flex justify-between items-center text-[12.5px]"
+                >
+                  <div>
+                    <div className="font-semibold text-[var(--text-primary)]">
+                      {p.brand} · {p.name}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {p.category} · {p.size} · Avg Rs {p.avgCost.toLocaleString()}
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[var(--accent-blue)]">Stock</span>
+                </button>
+              ))}
+
+              {quickLinks
+                .filter(
+                  (q) =>
+                    !query.trim() ||
+                    q.label.toLowerCase().includes(query.toLowerCase()) ||
+                    q.sub.toLowerCase().includes(query.toLowerCase())
+                )
+                .map((link) => (
+                  <button
+                    key={link.label}
+                    type="button"
+                    onClick={() => {
+                      onNavigate(link.nav);
+                      onClose();
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
+                  >
+                    <div className="text-[13px] font-medium text-[var(--text-primary)]">
+                      {link.label}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{link.sub}</div>
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {modal === 'transfer' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const res = transferStock({
+                productId,
+                fromGodam,
+                toGodam,
+                qty: Number(qty),
+              });
+              if (res.ok) {
+                onShowToast(res.message);
+                onClose();
+              } else {
+                onShowToast(res.error);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Transfer Stock Between Godams (G1–G5)
+              </h3>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close transfer"
+                className="p-1 rounded-full text-[var(--text-muted)] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-[12.5px]">
+              <label className="block">
+                <span className="block text-[11.5px] font-medium text-[var(--text-secondary)] mb-1">
+                  Product
+                </span>
+                <select
+                  value={productId}
+                  onChange={(e) => setProductId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+                >
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.brand} · {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="block text-[11.5px] font-medium text-[var(--text-secondary)] mb-1">
+                    From Godam
+                  </span>
+                  <select
+                    value={fromGodam}
+                    onChange={(e) => setFromGodam(e.target.value as GodamId)}
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+                  >
+                    {GODAM_IDS.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="block text-[11.5px] font-medium text-[var(--text-secondary)] mb-1">
+                    To Godam
+                  </span>
+                  <select
+                    value={toGodam}
+                    onChange={(e) => setToGodam(e.target.value as GodamId)}
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+                  >
+                    {GODAM_IDS.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="block">
+                <span className="block text-[11.5px] font-medium text-[var(--text-secondary)] mb-1">
+                  Quantity (pcs)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] tabular-nums"
+                />
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-1.5 rounded-full border border-[var(--border-subtle)] text-[12px] font-medium text-[var(--text-secondary)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press"
+              >
+                Confirm Transfer
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};

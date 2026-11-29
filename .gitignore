@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.local
+.playwright-mcp
+coverage
+.DS_Store
+Thumbs.db

@@ -1,0 +1,61 @@
+import React from 'react';
+import { CaretRight } from '@phosphor-icons/react';
+
+interface PageHeaderProps {
+  breadcrumbs: string[];
+  title: string;
+  lowStockCount: number;
+  totalUnits: number;
+}
+
+export const PageHeader: React.FC<PageHeaderProps> = ({
+  breadcrumbs,
+  title,
+  lowStockCount,
+  totalUnits,
+}) => {
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
+      <div>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)] mb-1">
+          {breadcrumbs.map((crumb, idx) => {
+            const isLast = idx === breadcrumbs.length - 1;
+            return (
+              <React.Fragment key={crumb + idx}>
+                {idx > 0 && <CaretRight size={10} weight="bold" className="opacity-60" />}
+                <span className={isLast ? 'text-[var(--accent-blue)] font-semibold' : ''}>
+                  {crumb}
+                </span>
+              </React.Fragment>
+            );
+          })}
+        </nav>
+        <h1 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
+          {title}
+        </h1>
+      </div>
+
+      <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)] self-start sm:self-auto">
+        <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold tabular-nums text-[var(--text-primary)]">
+          <span className="w-2 h-2 rounded-full bg-[var(--accent-emerald)]" />
+          <span>5 Godams Live</span>
+        </div>
+        <span className="h-4 w-px bg-[var(--border-subtle)]" />
+        <div className="flex items-center gap-2.5">
+          <div className="leading-tight">
+            <div className="text-[11.5px] font-semibold text-[var(--text-primary)] tabular-nums">
+              {totalUnits.toLocaleString()} units on hand
+            </div>
+            <div className="text-[10.5px] text-[var(--text-muted)] tabular-nums">
+              {lowStockCount} below reorder
+            </div>
+          </div>
+          <div className="w-12 h-1.5 rounded-full bg-[var(--bg-surface-muted)] overflow-hidden flex">
+            <span className="h-full w-4/5 bg-[var(--accent-emerald)]" />
+            <span className="h-full w-1/5 bg-[var(--accent-coral)]" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
