@@ -121,7 +121,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b-2 border-[#c62828]">
               <div>
                 <img
-                  src="/brand/maxim-logo.webp"
+                  src="/brand/maxim-logo-cutout.png"
                   alt="Maxim Thermal Engineering"
                   width={215}
                   height={50}

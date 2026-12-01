@@ -60,15 +60,13 @@ export const TopNav: React.FC<TopNavProps> = ({
         className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
         aria-label="Maxim Thermal Engineering Dashboard"
       >
-        <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-white border border-[var(--border-subtle)] shadow-[var(--shadow-pill)] transition-transform duration-150 group-active:scale-95">
-          <img
-            src="/brand/maxim-logo.webp"
-            alt="Maxim Thermal Engineering"
-            width={156}
-            height={36}
-            className="h-7 sm:h-8 w-auto object-contain"
-          />
-        </span>
+        <img
+          src={theme === 'dark' ? '/brand/maxim-logo-dark.png' : '/brand/maxim-logo-cutout.png'}
+          alt="Maxim Thermal Engineering"
+          width={168}
+          height={38}
+          className="h-8 sm:h-9 w-auto object-contain transition-transform duration-150 group-active:scale-95"
+        />
       </button>
 
       <nav aria-label="Primary navigation" className="hidden lg:flex justify-center min-w-0">

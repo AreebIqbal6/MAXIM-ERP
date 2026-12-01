@@ -59,11 +59,18 @@ export const GodamsView: React.FC = () => {
           const totalUnits = itemsInGodam.reduce((s, x) => s + x.units, 0);
           const totalValue = itemsInGodam.reduce((s, x) => s + x.value, 0);
           const usedBins = Math.min(gMeta.capacityBins, Math.max(itemsInGodam.length * 8, Math.round(totalUnits * 0.65)));
+          const inboundBins = Math.min(
+            Math.max(0, gMeta.capacityBins - usedBins),
+            itemsInGodam.some((item) => item.units <= 5) ? 2 : 1
+          );
+          const inboundStart = Math.max(usedBins, gMeta.capacityBins - inboundBins - 4);
           const usedPct = Math.min(100, Math.round((usedBins / gMeta.capacityBins) * 100));
 
-          const cells = Array.from({ length: gMeta.capacityBins }, (_, i) =>
-            i < usedBins ? 'used' : 'free'
-          );
+          const cells = Array.from({ length: gMeta.capacityBins }, (_, i) => {
+            if (i < usedBins) return 'used';
+            if (i >= inboundStart && i < inboundStart + inboundBins) return 'inbound';
+            return 'free';
+          });
 
           return (
             <article key={gMeta.id} className="cadra-card overflow-hidden flex flex-col justify-between">
@@ -104,6 +111,10 @@ export const GodamsView: React.FC = () => {
                         <span className="w-2 h-2 rounded-[2px] bg-[var(--bg-surface-muted)]" />
                         Free
                       </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-[2px] bg-[var(--accent-amber)] opacity-85" />
+                        Inbound
+                      </span>
                     </div>
                   </div>
 
@@ -118,7 +129,11 @@ export const GodamsView: React.FC = () => {
                           onMouseEnter={() => setHoveredBin({ godam: gMeta.id, idx, status })}
                           onMouseLeave={() => setHoveredBin(null)}
                           className={`aspect-square rounded-[2px] ${
-                            status === 'free' ? 'bg-[var(--bg-surface-muted)]' : ''
+                            status === 'free'
+                              ? 'bg-[var(--bg-surface-muted)]'
+                              : status === 'inbound'
+                                ? 'bg-[var(--accent-amber)] opacity-85'
+                                : ''
                           }`}
                           style={
                             status === 'used'

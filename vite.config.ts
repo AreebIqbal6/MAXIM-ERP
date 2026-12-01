@@ -15,8 +15,10 @@ export default defineConfig({
         skipWaiting: true,
       },
       includeAssets: [
-        'brand/maxim-logo.webp',
-        'brand/maxim-favicon.png',
+        'brand/maxim-logo-cutout.png',
+        'brand/maxim-logo-dark.png',
+        'brand/maxim-mark-192.png',
+        'brand/maxim-mark-512.png',
         'brand/maxim-map-texture.png',
         'og-preview.svg',
         'robots.txt',
@@ -32,13 +34,13 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/brand/maxim-favicon.png',
+            src: '/brand/maxim-mark-192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/brand/maxim-favicon.png',
+            src: '/brand/maxim-mark-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable',
