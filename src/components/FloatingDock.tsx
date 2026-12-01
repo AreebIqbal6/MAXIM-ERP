@@ -1,12 +1,13 @@
 import React from 'react';
-import { Globe, MagnifyingGlass, Moon, Phone, Plus, Sun } from '@phosphor-icons/react';
+import { ArrowsLeftRight, Globe, MagnifyingGlass, Moon, Plus, Sun } from '@phosphor-icons/react';
 
 interface FloatingDockProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenSearch: () => void;
   onQuickInvoice: () => void;
-  onShowToast: (msg: string) => void;
+  onOpenTransfer: () => void;
+  onOpenGodams: () => void;
 }
 
 export const FloatingDock: React.FC<FloatingDockProps> = ({
@@ -14,7 +15,8 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   onToggleTheme,
   onOpenSearch,
   onQuickInvoice,
-  onShowToast,
+  onOpenTransfer,
+  onOpenGodams,
 }) => {
   const buttons = [
     {
@@ -25,19 +27,19 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
     },
     {
       id: 'add',
-      label: 'Quick Invoice',
+      label: 'New Invoice',
       icon: <Plus size={16} />,
       onClick: onQuickInvoice,
     },
     {
-      id: 'call',
-      label: 'Godam Dispatch',
-      icon: <Phone size={16} />,
-      onClick: () => onShowToast('Godams G1–G5 dispatch desk online'),
+      id: 'transfer',
+      label: 'Transfer Stock (G1–G5)',
+      icon: <ArrowsLeftRight size={16} />,
+      onClick: onOpenTransfer,
     },
     {
       id: 'theme',
-      label: 'Theme',
+      label: theme === 'light' ? 'Dark Mode' : 'Light Mode',
       icon: theme === 'light' ? <Sun size={16} /> : <Moon size={16} />,
       onClick: onToggleTheme,
     },
@@ -45,7 +47,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
       id: 'sites',
       label: '5 Godams (G1–G5)',
       icon: <Globe size={16} />,
-      onClick: () => onShowToast('Active sites: G1 Main · G2 Heavy · G3 Tanks · G4 HP · G5 Dispatch'),
+      onClick: onOpenGodams,
     },
   ];
 
@@ -64,7 +66,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
           >
             {btn.icon}
           </button>
-          <span className="pointer-events-none opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 absolute left-11 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[var(--bg-dock)] text-white text-[11.5px] font-medium whitespace-nowrap shadow-[var(--shadow-tooltip)] border border-white/10">
+          <span className="pointer-events-none opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-150 ease-out absolute left-11 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[var(--bg-dock)] text-white text-[11.5px] font-medium whitespace-nowrap shadow-[var(--shadow-tooltip)] border border-white/10">
             {btn.label}
           </span>
         </div>

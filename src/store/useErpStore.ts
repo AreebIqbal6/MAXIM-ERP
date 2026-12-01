@@ -35,9 +35,10 @@ import {
   INITIAL_SUPPLIERS,
 } from '../data/seedData';
 import { computeLineAmounts, computeWeightedAverageCost } from '../engine/costing';
-import { getTotalStock, planGodamFulfillment } from '../engine/inventory';
+import { getStockValuation, getTotalStock, planGodamFulfillment } from '../engine/inventory';
 import { computeCashDrawerSummary } from '../engine/ledger';
 import { enqueueSyncMutation, flushSyncQueue, getPendingSyncQueue } from '../utils/safeSync';
+import { recordRollingSnapshot } from '../utils/autoBackup';
 
 export type ActionResult =
   | { ok: true; message: string; invoice?: Invoice }
@@ -58,6 +59,7 @@ interface ErpState {
   startDate: string;
   operatorRole: OperatorRole;
   pendingSyncCount: number;
+  lastBackupAt: string | null;
 
   setOperatorRole: (role: OperatorRole) => void;
   refreshSyncCount: () => Promise<void>;
@@ -171,6 +173,7 @@ export const useErpStore = create<ErpState>()(
       startDate: '2026-11-01',
       operatorRole: 'owner',
       pendingSyncCount: 0,
+      lastBackupAt: null,
 
       setOperatorRole: (role) => set({ operatorRole: role }),
 
@@ -476,6 +479,16 @@ export const useErpStore = create<ErpState>()(
           `${invoiceId} · ${customer.name} · Rs ${subtotal.toLocaleString()}`,
           { invoiceId, subtotal }
         ).then((count) => set({ pendingSyncCount: count }));
+
+        const updatedState = get();
+        void recordRollingSnapshot({
+          reason: `Invoice ${invoiceId}`,
+          invoiceCount: updatedState.invoices.length,
+          ledgerCount: updatedState.ledgerEntries.length,
+          productCount: updatedState.products.length,
+          totalValuation: getStockValuation(updatedState.products).totalAmount,
+          latestInvoice: newInvoice,
+        }).then((snap) => set({ lastBackupAt: snap.createdAt }));
 
         return {
           ok: true,

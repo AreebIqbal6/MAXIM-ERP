@@ -31,6 +31,9 @@ import {
 } from '../utils/whatsapp';
 import { idbGet, idbSet } from '../utils/idbStorage';
 import { clearSyncQueue, enqueueSyncMutation, getPendingSyncQueue } from '../utils/safeSync';
+import { amountToWordsPkr } from '../utils/currency';
+import { generateInvoiceSql, getBackupSnapshots, recordRollingSnapshot } from '../utils/autoBackup';
+import { compareVersions, isVersionOutdated } from '../utils/versionEnforcer';
 import { useErpStore } from '../store/useErpStore';
 
 const sampleProduct: Product = {
@@ -371,5 +374,26 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
       note: 'Shift close test',
     });
     expect(shiftRes.ok).toBe(true);
+
+    expect(amountToWordsPkr(500000)).toContain('FIVE HUNDRED THOUSAND RUPEES ONLY');
+
+    const sql = generateInvoiceSql(invoices[0]);
+    expect(sql).toContain('INSERT INTO public.invoices');
+    expect(sql).toContain('INV-1');
+
+    await recordRollingSnapshot({
+      reason: 'Unit Test Snapshot',
+      invoiceCount: 1,
+      ledgerCount: 2,
+      productCount: 10,
+      totalValuation: 500000,
+      latestInvoice: invoices[0],
+    });
+    const snaps = await getBackupSnapshots();
+    expect(snaps[0].reason).toBe('Unit Test Snapshot');
+
+    expect(compareVersions('1.0.0', '1.0.1')).toBe(-1);
+    expect(isVersionOutdated('1.0.0', '1.1.0')).toBe(true);
+    expect(isVersionOutdated('1.1.0', '1.1.0')).toBe(false);
   });
 });

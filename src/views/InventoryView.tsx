@@ -22,16 +22,18 @@ import { GodamFiveDotStrip } from '../components/ActivityDotMatrix';
 import { SlidingTabs } from '../components/SlidingTabs';
 
 interface InventoryViewProps {
+  initialSubTab?: 'stock' | 'godams' | 'intake' | 'new-sku';
   onOpenTransfer: () => void;
   onShowToast: (msg: string) => void;
 }
 
 export const InventoryView: React.FC<InventoryViewProps> = ({
+  initialSubTab = 'stock',
   onOpenTransfer,
   onShowToast,
 }) => {
   const { products, addStockIntake, addProduct } = useErpStore();
-  const [subTab, setSubTab] = useState<'stock' | 'godams' | 'intake' | 'new-sku'>('stock');
+  const [subTab, setSubTab] = useState<'stock' | 'godams' | 'intake' | 'new-sku'>(initialSubTab);
 
   // New Product form state
   const [sku, setSku] = useState('');

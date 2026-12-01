@@ -1,12 +1,13 @@
-# Cadra — Radiator Factory ERP
+# Maxim Thermal Engineering — Radiator Factory ERP
 
-Industrial Manufacturing & Wholesale Distribution ERP engineered for radiator, brass/plastic tank, and hose pipe operations.
+Industrial Manufacturing & Wholesale Distribution ERP for Radiators, Heavy Machinery Coolers, Shell & Tube Heat Exchangers, Brass/Plastic Tanks, Coils, and Hose Pipes.
 
 ## Core Capabilities
-- Multi-Godam Inventory (G1–G5) with live bin-capacity matrix
+- Multi-Godam Inventory (G1–G5 across Karachi Sec-5, Karachi Sec-48, Faisalabad, Lahore, Freight Dispatch) with 3-state bay grid (`Used`, `Free`, `Inbound`)
 - Batch Weighted Average Costing & exact per-invoice profit tracking
 - Dual-unit pricing & stock control (per-piece and per-kg)
-- Multi-godam fallback & split fulfillment during invoicing
-- Walking customer & named party Auto-Ledgers (Receivable, Payable, Cash, Advance)
-- Cash Drawer & Expense Sheet tracking
-- Customer-wise profit analysis, product demand forecasting, and monthly summary
+- Multi-godam automatic fallback & split fulfillment during invoicing
+- Paginated A4 & 80mm Thermal Receipts with QR verification, Amount in Words, PDF download, and WhatsApp dispatch
+- Walking customer, Named Party Receivable, and Supplier Payable Auto-Ledgers
+- Cash Drawer, Expense Sheet, Shift Z-Report closing, and Rolling IndexedDB Auto-Backup Vault
+- Customer-wise profit analysis, 9-Week Dispatch Dot Matrix, Product demand forecasting, and Excel/CSV export

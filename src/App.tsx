@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Toaster, toast } from 'sonner';
 import { useErpStore } from './store/useErpStore';
 import { getTotalStock } from './engine/inventory';
 import { computeCustomerBalance } from './engine/ledger';
@@ -52,7 +53,7 @@ function resolveNavFromPath(pathname: string): MainNavId | '404' {
 }
 
 export function App() {
-  const { products, customers, ledgerEntries } = useErpStore();
+  const { products, customers, ledgerEntries, refreshSyncCount, runSyncFlush } = useErpStore();
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const saved = localStorage.getItem('cadra_radiator_theme');
@@ -65,8 +66,10 @@ export function App() {
   const [routeState, setRouteState] = useState<MainNavId | '404'>(() =>
     resolveNavFromPath(window.location.pathname)
   );
+  const [stockInitialTab, setStockInitialTab] = useState<'stock' | 'godams' | 'intake' | 'new-sku'>(
+    'stock'
+  );
   const [modal, setModal] = useState<ModalType>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -84,6 +87,26 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    void refreshSyncCount();
+    const handleAutoSync = () => {
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        void runSyncFlush();
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') handleAutoSync();
+    };
+    window.addEventListener('online', handleAutoSync);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const interval = window.setInterval(handleAutoSync, 60_000);
+    return () => {
+      window.removeEventListener('online', handleAutoSync);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(interval);
+    };
+  }, [refreshSyncCount, runSyncFlush]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -94,18 +117,21 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const navigate = (nav: MainNavId) => {
-    setRouteState(nav);
-    const targetPath = NAV_PATHS[nav];
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, '', targetPath);
-    }
-  };
+  const navigate = useCallback(
+    (nav: MainNavId, stockTab: 'stock' | 'godams' | 'intake' | 'new-sku' = 'stock') => {
+      if (nav === 'stock') setStockInitialTab(stockTab);
+      setRouteState(nav);
+      const targetPath = NAV_PATHS[nav];
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    },
+    []
+  );
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
-  };
+  const showToast = useCallback((msg: string) => {
+    toast(msg);
+  }, []);
 
   const lowStockCount = useMemo(
     () => products.filter((p) => getTotalStock(p) <= p.reorderPoint).length,
@@ -151,7 +177,7 @@ export function App() {
 
       <TopNav
         activeNav={activeNav}
-        onSelectNav={navigate}
+        onSelectNav={(id) => navigate(id)}
         onQuickInvoice={() => navigate('invoices')}
         lowStockCount={lowStockCount}
         openReceivablesCount={openReceivablesCount}
@@ -183,7 +209,8 @@ export function App() {
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onOpenSearch={() => setModal('search')}
         onQuickInvoice={() => navigate('invoices')}
-        onShowToast={showToast}
+        onOpenTransfer={() => setModal('transfer')}
+        onOpenGodams={() => navigate('stock', 'godams')}
       />
 
       <main id="main-content" className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 xl:pl-16 pt-2">
@@ -207,13 +234,15 @@ export function App() {
 
               {routeState === 'dashboard' && (
                 <DashboardView
-                  onNavigate={navigate}
+                  onNavigate={(nav) => navigate(nav, nav === 'stock' ? 'godams' : 'stock')}
                   onOpenTransfer={() => setModal('transfer')}
                 />
               )}
               {routeState === 'invoices' && <InvoiceView onShowToast={showToast} />}
               {routeState === 'stock' && (
                 <InventoryView
+                  key={stockInitialTab}
+                  initialSubTab={stockInitialTab}
                   onOpenTransfer={() => setModal('transfer')}
                   onShowToast={showToast}
                 />
@@ -227,24 +256,17 @@ export function App() {
         </Suspense>
       </main>
 
-      <MobileBottomNav activeNav={activeNav} onSelectNav={navigate} />
+      <MobileBottomNav activeNav={activeNav} onSelectNav={(nav) => navigate(nav)} />
       <VersionGate />
 
       <AppModals
         modal={modal}
         onClose={() => setModal(null)}
-        onNavigate={navigate}
+        onNavigate={(nav) => navigate(nav)}
         onShowToast={showToast}
       />
 
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-20 lg:bottom-5 right-4 sm:right-5 z-50 px-4 py-2.5 rounded-full bg-[var(--brand-navy)] text-white text-[12px] font-semibold shadow-[var(--shadow-dock)] border border-white/15"
-        >
-          {toast}
-        </div>
-      )}
+      <Toaster position="bottom-right" theme={theme} richColors closeButton />
     </div>
   );
 }

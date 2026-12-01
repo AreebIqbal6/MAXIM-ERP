@@ -6,10 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node -e \"const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8')); const v=JSON.stringify({version:p.version,updatedAt:new Date().toISOString()},null,2); fs.writeFileSync('public/version.json',v); fs.writeFileSync('dist/version.json',v);\"",
+    "build": "tsc --noEmit && vite build && node -e \"const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json','utf8')); const v=JSON.stringify({version:p.version,minRequiredVersion:p.version,updatedAt:new Date().toISOString()},null,2); fs.writeFileSync('public/version.json',v); fs.writeFileSync('dist/version.json',v);\"",
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
+    "bump": "node scripts/bump.cjs",
     "verify": "npm run lint && npm run test && npm run build"
   },
   "dependencies": {
@@ -20,15 +21,18 @@
     "html-to-image": "^1.11.13",
     "idb-keyval": "^6.3.0",
     "jspdf": "^4.2.1",
+    "number-to-words": "^1.2.5",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
     "zod": "^4.3.6",
     "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/number-to-words": "^1.2.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

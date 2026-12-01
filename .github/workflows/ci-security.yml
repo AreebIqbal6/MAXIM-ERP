@@ -1,14 +1,15 @@
-name: Automated CI & Security Gate
+name: Automated CI, Security & Release Gate
 
 on:
   push:
     branches: ["main"]
+    tags: ["v*"]
   pull_request:
     branches: ["main"]
 
 jobs:
   verify-and-audit:
-    name: Lint, Typecheck, Unit Tests & Production Build
+    name: Security Audit, Lint, Typecheck, Tests & Production Build
     runs-on: ubuntu-latest
 
     steps:
@@ -18,11 +19,24 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
 
-      - name: Install Dependencies
+      - name: Install Locked Dependencies
         run: npm ci
+
+      - name: Verify Tag Matches Package Version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PKG_VER=$(node -p "require('./package.json').version")
+          if [ "$TAG_VER" != "$PKG_VER" ]; then
+            echo "Mismatch: git tag v$TAG_VER != package.json $PKG_VER. Run npm run bump before tagging."
+            exit 1
+          fi
+
+      - name: Dependency Vulnerability Audit
+        run: npm audit --audit-level=high
 
       - name: ESLint Security & React Rules
         run: npm run lint
@@ -30,7 +44,7 @@ jobs:
       - name: Strict TypeScript Check
         run: npx tsc --noEmit
 
-      - name: Vitest Domain & Regression Suite
+      - name: Vitest Domain & Backup Suite
         run: npm test
 
       - name: Production Build (No Source Maps)

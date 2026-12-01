@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowCounterClockwise,
   CloudCheck,
+  DownloadSimple,
+  FolderOpen,
   ShieldCheck,
   SlidersHorizontal,
 } from '@phosphor-icons/react';
@@ -9,17 +11,33 @@ import { OPERATOR_ROLES, OperatorRole } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { isCloudSyncConfigured } from '../lib/supabase';
 import { clearSyncQueue } from '../utils/safeSync';
+import {
+  BackupSnapshotRecord,
+  downloadFullErpJsonBackup,
+  getBackupSnapshots,
+  getLinkedBackupFolderName,
+  isDirectoryPickerSupported,
+  linkLocalBackupDirectory,
+} from '../utils/autoBackup';
 
 export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   onShowToast,
 }) => {
   const {
+    products,
+    customers,
+    suppliers,
+    invoices,
+    ledgerEntries,
+    expenses,
+    shifts,
     openingCash,
     openingBank,
     openingPayable,
     startDate,
     operatorRole,
     pendingSyncCount,
+    lastBackupAt,
     setOperatorRole,
     refreshSyncCount,
     runSyncFlush,
@@ -31,10 +49,13 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
   const [bank, setBank] = useState(String(openingBank));
   const [payable, setPayable] = useState(String(openingPayable));
   const [date, setDate] = useState(startDate);
+  const [snapshots, setSnapshots] = useState<BackupSnapshotRecord[]>([]);
+  const [linkedFolder, setLinkedFolder] = useState<string | null>(() => getLinkedBackupFolderName());
 
   useEffect(() => {
     void refreshSyncCount();
-  }, [refreshSyncCount]);
+    void getBackupSnapshots().then(setSnapshots);
+  }, [refreshSyncCount, lastBackupAt]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,7 +70,7 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <form onSubmit={handleSave} className="lg:col-span-7 cadra-card p-6 space-y-4">
+      <form onSubmit={handleSave} className="lg:col-span-6 cadra-card p-6 space-y-4">
         <div className="inline-flex items-center gap-2 text-[15px] font-bold maxim-bar text-[var(--text-primary)]">
           <SlidersHorizontal size={17} />
           <span>Start Software · Opening Balances &amp; Initial Entry Setup</span>
@@ -114,83 +135,149 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
         >
           Save Opening Balances
         </button>
+
+        <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2">
+          <div className="inline-flex items-center gap-2 text-[14px] font-bold maxim-bar text-[var(--text-primary)]">
+            <ShieldCheck size={16} />
+            <span>Operator Role &amp; RBAC Profile</span>
+          </div>
+          <select
+            aria-label="Operator Role"
+            value={operatorRole}
+            onChange={(e) => {
+              const next = e.target.value as OperatorRole;
+              setOperatorRole(next);
+              onShowToast(`Active operator role switched to ${next.replace('_', ' ')}`);
+            }}
+            className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[12.5px] font-medium"
+          >
+            {OPERATOR_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r.replace('_', ' ').toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </div>
       </form>
 
-      <section className="lg:col-span-5 cadra-card p-6 flex flex-col justify-between space-y-5">
-        <div className="space-y-4">
-          <div>
-            <div className="inline-flex items-center gap-2 text-[14px] font-bold maxim-bar text-[var(--text-primary)] mb-1.5">
-              <ShieldCheck size={16} />
-              <span>Operator Role &amp; RBAC Profile</span>
-            </div>
-            <p className="text-[11.5px] text-[var(--text-muted)] m-0 mb-2">
-              Controls export permissions and aligns with Supabase `user_roles` RLS policies.
-            </p>
-            <select
-              aria-label="Operator Role"
-              value={operatorRole}
-              onChange={(e) => {
-                const next = e.target.value as OperatorRole;
-                setOperatorRole(next);
-                onShowToast(`Active operator role switched to ${next.replace('_', ' ')}`);
-              }}
-              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[12.5px] font-medium"
-            >
-              {OPERATOR_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r.replace('_', ' ').toUpperCase()}
-                </option>
-              ))}
-            </select>
+      <section className="lg:col-span-6 cadra-card p-6 flex flex-col justify-between space-y-4">
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 text-[14px] font-bold maxim-bar text-[var(--text-primary)]">
+            <CloudCheck size={16} className="text-[var(--accent-emerald)]" />
+            <span>Automatic Backup Vault &amp; Sync Engine</span>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-            <div className="inline-flex items-center gap-2 text-[13.5px] font-bold text-[var(--text-primary)]">
-              <CloudCheck size={16} className="text-[var(--accent-emerald)]" />
-              <span>IndexedDB Persistence &amp; Cloud Sync Outbox</span>
+          <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11.5px] space-y-1.5">
+            <div className="flex justify-between">
+              <span className="text-[var(--text-muted)]">Cloud Sync Bridge</span>
+              <strong className="text-[var(--text-primary)]">
+                {isCloudSyncConfigured ? 'Connected (Auto-Flush)' : 'Standalone IndexedDB Mode'}
+              </strong>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11.5px] space-y-1.5">
+            <div className="flex justify-between tabular-nums">
+              <span className="text-[var(--text-muted)]">Pending Outbox Queue</span>
+              <strong className="text-[var(--brand-crimson)]">{pendingSyncCount}</strong>
+            </div>
+            <div className="flex justify-between tabular-nums">
+              <span className="text-[var(--text-muted)]">Rolling Snapshots Stored</span>
+              <strong className="text-[var(--accent-emerald)]">{snapshots.length} snapshots</strong>
+            </div>
+            {linkedFolder && (
               <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Cloud Supabase Bridge</span>
-                <strong className="text-[var(--text-primary)]">
-                  {isCloudSyncConfigured ? 'Connected' : 'Standalone IndexedDB Mode'}
-                </strong>
+                <span className="text-[var(--text-muted)]">Linked Local Folder</span>
+                <strong className="text-[var(--accent-blue)]">{linkedFolder}</strong>
               </div>
-              <div className="flex justify-between tabular-nums">
-                <span className="text-[var(--text-muted)]">Queued Local Mutations</span>
-                <strong className="text-[var(--brand-crimson)]">{pendingSyncCount}</strong>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {isDirectoryPickerSupported() && (
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await runSyncFlush();
-                  onShowToast(
-                    res.status === 'local-only'
-                      ? `IndexedDB active (${res.remaining} mutations stored locally; connect Supabase env to push)`
-                      : `Synced ${res.flushed} queued actions`
-                  );
+                  const res = await linkLocalBackupDirectory();
+                  if (res.ok && res.name) {
+                    setLinkedFolder(res.name);
+                    onShowToast(`Linked "${res.name}" — invoices auto-save as JSON + SQL`);
+                  } else if (res.error) {
+                    onShowToast(res.error);
+                  }
                 }}
-                className="px-3.5 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[11.5px] font-semibold cursor-pointer btn-press"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
               >
-                Flush Sync Queue
+                <FolderOpen size={14} />
+                <span>{linkedFolder ? 'Relink PC Backup Folder' : 'Link PC Backup Folder'}</span>
               </button>
-              {pendingSyncCount > 0 && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await clearSyncQueue();
-                    await refreshSyncCount();
-                    onShowToast('Cleared offline sync outbox');
-                  }}
-                  className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] text-[11.5px] font-medium text-[var(--text-secondary)] cursor-pointer"
-                >
-                  Clear Outbox
-                </button>
-              )}
-            </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                downloadFullErpJsonBackup({
+                  products,
+                  customers,
+                  suppliers,
+                  invoices,
+                  ledgerEntries,
+                  expenses,
+                  shifts,
+                });
+                onShowToast('Downloaded full Maxim Thermal ERP backup archive');
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
+            >
+              <DownloadSimple size={14} />
+              <span>Export Full Vault (.json)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await runSyncFlush();
+                onShowToast(
+                  res.status === 'local-only'
+                    ? `IndexedDB vault active (${res.remaining} mutations stored locally)`
+                    : `Synced ${res.flushed} queued mutations`
+                );
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[11.5px] font-semibold cursor-pointer btn-press"
+            >
+              Flush Sync Queue
+            </button>
+
+            {pendingSyncCount > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await clearSyncQueue();
+                  await refreshSyncCount();
+                  onShowToast('Cleared offline sync outbox');
+                }}
+                className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] text-[11.5px] font-medium text-[var(--text-secondary)] cursor-pointer"
+              >
+                Clear Outbox
+              </button>
+            )}
           </div>
+
+          {snapshots.length > 0 && (
+            <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5 max-h-36 overflow-y-auto">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Recent Auto-Snapshots
+              </div>
+              {snapshots.slice(0, 4).map((snap) => (
+                <div
+                  key={snap.id}
+                  className="flex justify-between text-[11px] text-[var(--text-secondary)] tabular-nums"
+                >
+                  <span className="truncate">{snap.reason}</span>
+                  <span className="text-[var(--text-muted)] shrink-0">
+                    {snap.invoiceCount} bills · Rs {(snap.totalValuation / 100000).toFixed(2)}L
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <button

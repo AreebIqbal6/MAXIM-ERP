@@ -1,26 +1,73 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   DownloadSimple,
+  FloppyDisk,
   Printer,
+  Receipt as ReceiptIcon,
   WhatsappLogo,
   X,
 } from '@phosphor-icons/react';
 import type { Invoice } from '../schemas/erpSchemas';
 import { buildWhatsAppUrl, generateInvoiceWhatsAppText } from '../utils/whatsapp';
+import { amountToWordsPkr } from '../utils/currency';
+import { saveInvoiceBackupBundle } from '../utils/autoBackup';
 
 interface ReceiptModalProps {
   invoice: Invoice | null;
   customerPhone?: string;
+  customerCity?: string;
   previousLedgerBalance?: number;
   netLedgerDue?: number;
   onClose: () => void;
   onShowToast: (msg: string) => void;
 }
 
+const ITEMS_FIRST_PAGE = 22;
+const ITEMS_CONTINUATION_PAGE = 34;
+
+/**
+ * Deterministic crisp vector barcode bars for A4 & 80mm Maxim invoices without external bloat.
+ */
+const InvoiceBarcodeSvg: React.FC<{ code: string }> = ({ code }) => {
+  const bars = useMemo(() => {
+    const out: { x: number; w: number }[] = [];
+    let x = 2;
+    for (let i = 0; i < code.length; i++) {
+      const charCode = code.charCodeAt(i);
+      const weights = [
+        (charCode % 3) + 1,
+        ((charCode >> 1) % 2) + 1,
+        ((charCode >> 2) % 3) + 1,
+        ((charCode >> 3) % 2) + 1,
+      ];
+      weights.forEach((w, idx) => {
+        if (idx % 2 === 0) out.push({ x, w: w * 1.4 });
+        x += w * 1.4 + 1.2;
+      });
+    }
+    return { bars: out, totalWidth: Math.max(120, x + 2) };
+  }, [code]);
+
+  return (
+    <svg
+      width={bars.totalWidth}
+      height={26}
+      viewBox={`0 0 ${bars.totalWidth} 26`}
+      aria-label={`Barcode ${code}`}
+      className="h-[24px] w-auto"
+    >
+      {bars.bars.map((b, i) => (
+        <rect key={i} x={b.x} y={0} width={b.w} height={24} fill="#0f2a4d" />
+      ))}
+    </svg>
+  );
+};
+
 export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   invoice,
   customerPhone,
+  customerCity,
   previousLedgerBalance = 0,
   netLedgerDue = 0,
   onClose,
@@ -28,17 +75,34 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 }) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<'a4' | 'thermal'>('a4');
+
+  const chunks = useMemo(() => {
+    if (!invoice) return [];
+    if (invoice.lines.length <= ITEMS_FIRST_PAGE) return [invoice.lines];
+    const result: (typeof invoice.lines)[] = [invoice.lines.slice(0, ITEMS_FIRST_PAGE)];
+    let remaining = invoice.lines.slice(ITEMS_FIRST_PAGE);
+    while (remaining.length > 0) {
+      result.push(remaining.slice(0, ITEMS_CONTINUATION_PAGE));
+      remaining = remaining.slice(ITEMS_CONTINUATION_PAGE);
+    }
+    return result;
+  }, [invoice]);
 
   if (!invoice) return null;
 
   const billBalance = Math.max(0, invoice.subtotal - invoice.paidAmount);
-  const qrPayload = JSON.stringify({
-    org: 'Maxim Thermal Engineering',
-    id: invoice.id,
-    date: invoice.date,
-    customer: invoice.customerName,
-    total: invoice.subtotal,
-  });
+  const verifyUrl = `https://radiatorfactoryerp.vercel.app/invoices?bill=${encodeURIComponent(invoice.id)}`;
+  const godamSummary = Array.from(new Set(invoice.lines.map((l) => l.godam))).join(', ');
+
+  const getSerialOffset = (pageIndex: number) => {
+    if (pageIndex === 0) return 0;
+    let offset = ITEMS_FIRST_PAGE;
+    for (let i = 1; i < pageIndex; i++) {
+      offset += chunks[i].length;
+    }
+    return offset;
+  };
 
   const handleDownloadPdf = async () => {
     if (!sheetRef.current) return;
@@ -54,6 +118,15 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     }
   };
 
+  const handleSaveBackup = async () => {
+    const mode = await saveInvoiceBackupBundle(invoice);
+    onShowToast(
+      mode === 'folder'
+        ? `Saved ${invoice.id} JSON + SQL into linked backup folder`
+        : `Downloaded ${invoice.id} SQL & JSON recovery backup`
+    );
+  };
+
   const whatsappUrl = buildWhatsAppUrl(
     generateInvoiceWhatsAppText(invoice, {
       previousBalance: previousLedgerBalance,
@@ -67,39 +140,74 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`Invoice ${invoice.id}`}
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-2xl cadra-card overflow-hidden animate-[modalIn_180ms_ease-out] my-auto">
+      <div className="w-full max-w-3xl cadra-card overflow-hidden animate-[modalIn_180ms_ease-out] my-auto">
         {/* Action Bar */}
         <div className="px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 no-print">
-          <div className="text-[13px] font-bold text-[var(--text-primary)]">
-            Invoice {invoice.id} · Dispatch &amp; Share
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] font-bold text-[var(--text-primary)]">
+              Invoice {invoice.id}
+            </span>
+            <div className="inline-flex rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setLayoutMode('a4')}
+                className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer ${
+                  layoutMode === 'a4'
+                    ? 'bg-[var(--brand-navy)] text-white'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                A4 Invoice
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayoutMode('thermal')}
+                className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer ${
+                  layoutMode === 'thermal'
+                    ? 'bg-[var(--brand-navy)] text-white'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                80mm Thermal
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+
+          <div className="flex flex-wrap items-center gap-1.5">
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-whatsapp)] hover:bg-[var(--brand-whatsapp-hover)] text-[#072613] text-[12px] font-bold cursor-pointer btn-press"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-whatsapp)] hover:bg-[var(--brand-whatsapp-hover)] text-[#072613] text-[11.5px] font-bold cursor-pointer btn-press"
             >
-              <WhatsappLogo size={15} weight="fill" />
+              <WhatsappLogo size={14} weight="fill" />
               <span>WhatsApp</span>
             </a>
             <button
               type="button"
               onClick={handleDownloadPdf}
               disabled={downloading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[12px] font-semibold cursor-pointer btn-press disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press disabled:opacity-60"
             >
-              <DownloadSimple size={14} weight="bold" />
+              <DownloadSimple size={13} weight="bold" />
               <span>{downloading ? 'Saving...' : 'PDF'}</span>
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[12px] font-semibold cursor-pointer btn-press"
+              onClick={handleSaveBackup}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
             >
-              <Printer size={14} />
+              <FloppyDisk size={13} />
+              <span>SQL Backup</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
+            >
+              <Printer size={13} />
               <span>Print</span>
             </button>
             <button
@@ -113,141 +221,310 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           </div>
         </div>
 
-        {/* Printable Maxim Invoice Sheet */}
-        <div className="p-4 sm:p-6 max-h-[78vh] overflow-y-auto bg-white text-[#212121]">
-          <div
-            ref={sheetRef}
-            id="maxim-receipt-sheet"
-            className="bg-white text-[#212121] p-4 sm:p-6 border border-[#e0e0e0]"
-          >
-            {/* Header Lockup */}
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b-2 border-[#c62828]">
-              <div>
+        {/* Printable Document Area */}
+        <div className="p-3 sm:p-5 max-h-[78vh] overflow-y-auto bg-[#e5e7eb]">
+          {layoutMode === 'thermal' ? (
+            <div
+              ref={sheetRef}
+              id="maxim-receipt-sheet"
+              className="mx-auto w-[302px] bg-white text-[#111827] p-4 border border-[#d1d5db] font-mono text-[11px] space-y-2.5"
+            >
+              <div className="text-center border-b border-dashed border-[#6b7280] pb-2">
                 <img
                   src="/brand/maxim-logo-cutout.png"
                   alt="Maxim Thermal Engineering"
-                  width={215}
-                  height={50}
-                  className="h-11 w-auto object-contain"
+                  width={150}
+                  height={35}
+                  className="h-8 w-auto mx-auto object-contain mb-1"
                 />
-                <div className="mt-2 text-[10.5px] leading-relaxed text-[#616161]">
-                  <div>Head Office: Plot #257, Sector 5, Korangi Industrial Area, Karachi</div>
-                  <div>Factory: 3 km 76 R.B Rasool Pur, Sheikhupura Rd, Faisalabad · +92 331 2448064</div>
+                <div className="font-bold text-[12px] text-[#0f2a4d]">
+                  MAXIM THERMAL ENGINEERING
+                </div>
+                <div className="text-[9.5px] text-[#4b5563]">
+                  Korangi Industrial Area Karachi · Faisalabad
+                </div>
+                <div className="text-[9.5px] text-[#4b5563]">+92 331 2448064</div>
+              </div>
+
+              <div className="space-y-0.5 text-[10.5px] border-b border-dashed border-[#6b7280] pb-2">
+                <div className="flex justify-between">
+                  <span>Bill #:</span>
+                  <strong>{invoice.id}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Date:</span>
+                  <span>{invoice.date}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Party:</span>
+                  <strong className="truncate max-w-[165px]">{invoice.customerName}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Mode:</span>
+                  <span>{invoice.paymentMethod}</span>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 sm:text-right">
-                <div>
-                  <div className="inline-block px-2.5 py-0.5 bg-[#c62828] text-white text-[10.5px] font-bold uppercase tracking-wider">
-                    Sales Invoice
-                  </div>
-                  <div className="text-[18px] font-bold text-[#0f2a4d] tabular-nums mt-1">
-                    {invoice.id}
-                  </div>
-                  <div className="text-[11px] text-[#616161] tabular-nums">
-                    Date: <strong className="text-[#212121]">{invoice.date}</strong>
-                  </div>
-                  <div className="text-[11px] text-[#616161]">
-                    Mode: <strong className="text-[#0f2a4d]">{invoice.paymentMethod}</strong>
-                  </div>
-                </div>
-                <div className="p-1 border border-[#e0e0e0] bg-white shrink-0">
-                  <QRCodeSVG value={qrPayload} size={58} level="M" />
-                </div>
-              </div>
-            </div>
-
-            {/* Customer Row */}
-            <div className="mt-4 p-3 bg-[#f3f5f8] border border-[#e0e0e0] flex flex-wrap items-center justify-between gap-2 text-[12px]">
-              <div>
-                <span className="text-[#616161]">Billed To: </span>
-                <strong className="text-[#0f2a4d] text-[13px]">{invoice.customerName}</strong>
-              </div>
-              <div className="text-[11px] text-[#616161]">
-                Type: <strong>{invoice.isWalking ? 'Walking Counter' : 'Dealer / Ledger Party'}</strong>
-              </div>
-            </div>
-
-            {/* Line Items Table */}
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[11.5px]">
-                <thead>
-                  <tr className="bg-[#0f2a4d] text-white">
-                    <th className="py-2 px-2.5 font-semibold">#</th>
-                    <th className="py-2 px-2.5 font-semibold">Item &amp; Spec</th>
-                    <th className="py-2 px-2.5 font-semibold">Godam</th>
-                    <th className="py-2 px-2.5 font-semibold text-right">Qty / Wt</th>
-                    <th className="py-2 px-2.5 font-semibold text-right">Rate</th>
-                    <th className="py-2 px-2.5 font-semibold text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#e0e0e0]">
-                  {invoice.lines.map((line, i) => (
-                    <tr key={`${line.productId}-${line.godam}-${i}`}>
-                      <td className="py-2 px-2.5 tabular-nums text-[#757575]">{i + 1}</td>
-                      <td className="py-2 px-2.5">
-                        <div className="font-semibold text-[#212121]">
-                          {line.brand} · {line.productName}
-                        </div>
-                        <div className="text-[10.5px] text-[#616161]">{line.size}</div>
-                      </td>
-                      <td className="py-2 px-2.5">
-                        <span className="px-1.5 py-0.5 bg-[#f3f5f8] border border-[#c9d1dc] text-[#0f2a4d] font-bold text-[10px]">
-                          {line.godam}
-                        </span>
-                      </td>
-                      <td className="py-2 px-2.5 text-right tabular-nums">
+              <div className="space-y-1.5 border-b border-dashed border-[#6b7280] pb-2">
+                {invoice.lines.map((line, i) => (
+                  <div key={`${line.productId}-${i}`} className="space-y-0.5">
+                    <div className="font-bold text-[#111827]">
+                      {i + 1}. {line.brand} {line.productName} [{line.godam}]
+                    </div>
+                    <div className="flex justify-between text-[10px] text-[#374151] tabular-nums">
+                      <span>
                         {line.unitMode === 'kg'
-                          ? `${line.qty} pc (${line.weightKg} kg)`
-                          : `${line.qty} pc`}
-                      </td>
-                      <td className="py-2 px-2.5 text-right tabular-nums">
-                        Rs {line.sellRate.toLocaleString()}/{line.unitMode}
-                      </td>
-                      <td className="py-2 px-2.5 text-right font-bold text-[#212121] tabular-nums">
-                        Rs {line.lineTotal.toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Totals & Ledger Balance Summary */}
-            <div className="mt-5 pt-4 border-t border-[#e0e0e0] flex flex-col sm:flex-row justify-between gap-4">
-              <div className="text-[11px] text-[#616161] space-y-1 max-w-xs">
-                <div className="font-bold text-[#0f2a4d] uppercase tracking-wider text-[10.5px]">
-                  Dispatch &amp; Warranty Note
-                </div>
-                <p className="m-0">
-                  All industrial radiators, coolers &amp; coils pressure-tested prior to godam dispatch.
-                </p>
+                          ? `${line.qty}pc (${line.weightKg}kg) x ${line.sellRate}`
+                          : `${line.qty}pc x ${line.sellRate}`}
+                      </span>
+                      <strong>Rs {line.lineTotal.toLocaleString()}</strong>
+                    </div>
+                  </div>
+                ))}
               </div>
 
-              <div className="w-full sm:w-64 space-y-1.5 text-[12px] tabular-nums">
-                <div className="flex justify-between">
-                  <span className="text-[#616161]">Invoice Total</span>
-                  <strong className="text-[#212121]">Rs {invoice.subtotal.toLocaleString()}</strong>
+              <div className="space-y-1 text-[11px] tabular-nums">
+                <div className="flex justify-between font-bold text-[12.5px]">
+                  <span>GRAND TOTAL</span>
+                  <span>Rs {invoice.subtotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#616161]">Paid ({invoice.paymentMethod})</span>
-                  <strong className="text-[#0d7a4e]">Rs {invoice.paidAmount.toLocaleString()}</strong>
+                  <span>PAID ({invoice.paymentMethod})</span>
+                  <span>Rs {invoice.paidAmount.toLocaleString()}</span>
                 </div>
                 {billBalance > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-[#616161]">Bill Balance</span>
-                    <strong className="text-[#c62828]">Rs {billBalance.toLocaleString()}</strong>
+                  <div className="flex justify-between font-bold text-[#c62828]">
+                    <span>BILL BALANCE</span>
+                    <span>Rs {billBalance.toLocaleString()}</span>
                   </div>
                 )}
                 {!invoice.isWalking && (
-                  <div className="pt-1.5 border-t border-[#e0e0e0] flex justify-between text-[12.5px]">
-                    <span className="font-bold text-[#0f2a4d]">Net Ledger Balance</span>
-                    <strong className="text-[#c62828]">Rs {netLedgerDue.toLocaleString()}</strong>
+                  <div className="flex justify-between border-t border-dashed border-[#6b7280] pt-1 font-bold text-[#0f2a4d]">
+                    <span>NET LEDGER DUE</span>
+                    <span>Rs {netLedgerDue.toLocaleString()}</span>
                   </div>
                 )}
               </div>
+
+              <div className="flex flex-col items-center pt-2 border-t border-dashed border-[#6b7280]">
+                <QRCodeSVG value={verifyUrl} size={62} level="M" />
+                <div className="text-[9px] text-[#6b7280] mt-1">
+                  Pressure Tested · Maxim Thermal ERP
+                </div>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div ref={sheetRef} id="maxim-receipt-sheet" className="space-y-4">
+              {chunks.map((chunk, pageIndex) => {
+                const isLastPage = pageIndex === chunks.length - 1;
+                const totalPages = chunks.length;
+                const serialOffset = getSerialOffset(pageIndex);
+
+                return (
+                  <div
+                    key={pageIndex}
+                    className="receipt-page relative bg-white text-[#212121] p-5 sm:p-7 border border-[#d4d4d8] shadow-sm flex flex-col overflow-hidden"
+                  >
+                    {/* Subtle Centered Watermark */}
+                    <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none select-none z-0">
+                      <img
+                        src="/brand/maxim-logo-cutout.png"
+                        alt=""
+                        aria-hidden="true"
+                        className="w-80 object-contain -rotate-12 grayscale"
+                      />
+                    </div>
+
+                    <div className="relative z-10 flex-1 flex flex-col">
+                      {/* 3-Column Top Bar (DMS Receipt Precision Format) */}
+                      <div className="grid grid-cols-3 items-center gap-2 pb-2.5 border-b-2 border-[#0f2a4d]">
+                        <div className="flex flex-col items-start">
+                          <InvoiceBarcodeSvg code={invoice.id} />
+                          <span className="text-[10px] font-mono font-bold tracking-widest text-[#3b4250] mt-0.5">
+                            {invoice.id}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-center">
+                          <img
+                            src="/brand/maxim-logo-cutout.png"
+                            alt="Maxim Thermal Engineering"
+                            width={185}
+                            height={42}
+                            className="h-10 sm:h-11 w-auto object-contain"
+                          />
+                        </div>
+
+                        <div className="flex flex-col items-end">
+                          <span className="text-[7px] font-bold tracking-[0.18em] text-[#0f2a4d] uppercase mb-0.5">
+                            Scan to Verify
+                          </span>
+                          <QRCodeSVG value={verifyUrl} size={46} level="M" />
+                        </div>
+                      </div>
+
+                      {/* Company & Plant Contacts */}
+                      <div className="text-center py-2 border-b-2 border-[#c62828]">
+                        <div className="text-[10px] font-bold text-[#616161] tracking-wide">
+                          Head Office: Plot #257, Sector 5, Korangi Industrial Area, Karachi · Factory: Rasool Pur, Sheikhupura Rd, Faisalabad · Workshop: Shera Kot, Lahore
+                        </div>
+                        <div className="text-[10px] font-bold text-[#0f2a4d] mt-0.5 flex items-center justify-center gap-3">
+                          <span className="inline-flex items-center gap-1">
+                            <ReceiptIcon size={11} weight="bold" className="text-[#c62828]" />
+                            SALES INVOICE / CHALLAN
+                          </span>
+                          <span>&bull;</span>
+                          <span>Hotline / WhatsApp: +92 331 2448064</span>
+                        </div>
+                      </div>
+
+                      {/* 2-Column Bordered Details Grid */}
+                      <div className="border-b-2 border-[#0f2a4d] py-2 mb-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">CUSTOMER:</span>
+                          <span className="font-semibold text-[#212121]">{invoice.customerName}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">CITY / TYPE:</span>
+                          <span className="text-[#3b4250]">
+                            {customerCity || (invoice.isWalking ? 'Counter Cash' : 'Dealer Party')}
+                          </span>
+                        </div>
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE DATE:</span>
+                          <span className="tabular-nums text-[#3b4250]">{invoice.date}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">GODAMS USED:</span>
+                          <span className="font-semibold text-[#c62828]">{godamSummary}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE #:</span>
+                          <span className="font-mono font-bold text-[#212121]">{invoice.id}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">PAYMENT MODE:</span>
+                          <span className="font-semibold text-[#0f2a4d]">{invoice.paymentMethod}</span>
+                        </div>
+                      </div>
+
+                      {/* Items Table */}
+                      <div className="overflow-x-auto flex-1">
+                        <table className="w-full text-left border-collapse text-[11px]">
+                          <thead>
+                            <tr className="bg-[#f3f5f8] border-y-2 border-[#0f2a4d] text-[#0f2a4d] font-bold">
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-9">S.No</th>
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc]">Product Name &amp; Size</th>
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-14">Godam</th>
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-24">Qty / Wt</th>
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-20">Rate</th>
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-24">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {chunk.map((line, idx) => (
+                              <tr key={`${line.productId}-${line.godam}-${idx}`} className="border-b border-[#e0e0e0]">
+                                <td className="py-1.5 px-1.5 border-x border-[#e0e0e0] text-center font-bold tabular-nums text-[#616161]">
+                                  {serialOffset + idx + 1}
+                                </td>
+                                <td className="py-1.5 px-1.5 border-x border-[#e0e0e0]">
+                                  <span className="font-bold text-[#212121]">
+                                    {line.brand} · {line.productName}
+                                  </span>{' '}
+                                  <span className="text-[10px] text-[#616161]">({line.size})</span>
+                                </td>
+                                <td className="py-1.5 px-1.5 border-x border-[#e0e0e0] text-center font-bold text-[#0f2a4d]">
+                                  {line.godam}
+                                </td>
+                                <td className="py-1.5 px-1.5 border-x border-[#e0e0e0] text-center font-semibold tabular-nums">
+                                  {line.unitMode === 'kg'
+                                    ? `${line.qty} pc (${line.weightKg} kg)`
+                                    : `${line.qty} pc`}
+                                </td>
+                                <td className="py-1.5 px-1.5 border-x border-[#e0e0e0] text-right tabular-nums">
+                                  Rs {line.sellRate.toLocaleString()}/{line.unitMode}
+                                </td>
+                                <td className="py-1.5 px-1.5 border-x border-[#e0e0e0] text-right font-bold text-[#212121] tabular-nums">
+                                  Rs {line.lineTotal.toLocaleString()}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+
+                        {/* Final Totals, Amount in Words & Khata Summary */}
+                        {isLastPage && (
+                          <div className="mt-3 pt-2 border-t-2 border-[#0f2a4d] flex flex-col items-end space-y-1">
+                            <div className="flex items-center justify-between w-64 text-[13px] font-bold">
+                              <span className="text-[#0f2a4d] uppercase">GRAND TOTAL</span>
+                              <span className="font-mono text-[#212121] tabular-nums">
+                                Rs {invoice.subtotal.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="text-[9.5px] font-semibold italic text-[#616161] uppercase">
+                              Amount in Words: {amountToWordsPkr(invoice.subtotal)}
+                            </div>
+
+                            <div className="w-72 mt-1.5 p-2 bg-[#f3f5f8] border border-[#c9d1dc] space-y-1 text-[11px] tabular-nums">
+                              <div className="flex justify-between">
+                                <span className="font-semibold text-[#3b4250]">
+                                  Paid ({invoice.paymentMethod})
+                                </span>
+                                <strong className="text-[#0d7a4e]">
+                                  Rs {invoice.paidAmount.toLocaleString()}
+                                </strong>
+                              </div>
+                              {billBalance > 0 && (
+                                <div className="flex justify-between">
+                                  <span className="font-semibold text-[#3b4250]">Bill Balance Due</span>
+                                  <strong className="text-[#c62828]">
+                                    Rs {billBalance.toLocaleString()}
+                                  </strong>
+                                </div>
+                              )}
+                              {!invoice.isWalking && (
+                                <div className="flex justify-between pt-1 border-t border-[#c9d1dc] font-bold text-[#0f2a4d]">
+                                  <span>NET KHATA BALANCE DUE</span>
+                                  <span className="text-[#c62828]">
+                                    Rs {netLedgerDue.toLocaleString()}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Signature & Pagination Footer */}
+                      <div className="mt-6 pt-3 flex items-end justify-between gap-4 border-t border-[#e0e0e0]">
+                        {isLastPage ? (
+                          <div className="flex items-end gap-6">
+                            <div className="w-36 text-center border-t-2 border-[#0f2a4d] pt-1">
+                              <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
+                                Customer Khata Sign
+                              </span>
+                            </div>
+                            <div className="w-36 text-center border-t-2 border-[#0f2a4d] pt-1">
+                              <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
+                                Authorized Sign
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[9.5px] font-semibold text-[#616161]">
+                            Continued on next page...
+                          </span>
+                        )}
+                        <div className="text-right text-[9.5px] font-bold uppercase tracking-widest text-[#616161]">
+                          PAGE {pageIndex + 1} OF {totalPages}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

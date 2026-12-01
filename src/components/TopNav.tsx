@@ -173,12 +173,15 @@ export const TopNav: React.FC<TopNavProps> = ({
           </div>
         )}
 
-        <div
-          title="Maxim Thermal Engineering"
-          className="w-9 h-9 rounded-full bg-[var(--brand-navy)] text-white border border-[var(--border-subtle)] flex items-center justify-center text-[11.5px] font-bold select-none"
+        <button
+          type="button"
+          onClick={() => onSelectNav('setup')}
+          title="Operator Role, Backup & System Setup"
+          aria-label="Operator Role & System Setup"
+          className="w-9 h-9 rounded-full bg-[var(--brand-navy)] text-white border border-[var(--border-subtle)] flex items-center justify-center text-[11.5px] font-bold cursor-pointer btn-press"
         >
           MT
-        </div>
+        </button>
       </div>
     </header>
   );

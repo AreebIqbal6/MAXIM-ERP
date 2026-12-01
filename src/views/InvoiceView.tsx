@@ -480,6 +480,11 @@ export const InvoiceView: React.FC<{ onShowToast: (msg: string) => void }> = ({
             ? customers.find((x) => x.id === activeReceipt.customerId)?.phone
             : undefined
         }
+        customerCity={
+          activeReceipt
+            ? customers.find((x) => x.id === activeReceipt.customerId)?.city
+            : undefined
+        }
         netLedgerDue={
           activeReceipt
             ? (() => {
