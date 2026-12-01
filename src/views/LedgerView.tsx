@@ -210,7 +210,10 @@ export const LedgerView: React.FC<{
                       >
                         <button
                           type="button"
-                          onClick={() => setSelectedPartyId(b.partyId)}
+                          onClick={() => {
+                            setSelectedPartyId(b.partyId);
+                            if (!cust?.isWalking) setPayCustomerId(b.partyId);
+                          }}
                           className="flex-1 text-left flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <div className="space-y-1">
@@ -259,6 +262,36 @@ export const LedgerView: React.FC<{
                   <Plus size={15} />
                   <span>Record Payment / Advance</span>
                 </div>
+                {(() => {
+                  const activeBal = balances.find((x) => x.partyId === payCustomerId)?.netReceivable ?? 0;
+                  if (activeBal <= 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="text-[var(--text-muted)] font-medium">Quick Fill:</span>
+                      <button
+                        type="button"
+                        onClick={() => setPayAmount(String(activeBal))}
+                        className="px-2 py-0.5 rounded-full bg-[var(--brand-crimson-soft)] text-[var(--brand-crimson)] font-semibold cursor-pointer tabular-nums"
+                      >
+                        Full Due (Rs {activeBal.toLocaleString()})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayAmount(String(Math.round(activeBal / 2)))}
+                        className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-semibold cursor-pointer tabular-nums"
+                      >
+                        Half
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayAmount('50000')}
+                        className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-semibold cursor-pointer tabular-nums"
+                      >
+                        50k
+                      </button>
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-2 gap-2.5">
                   <select
                     value={payCustomerId}

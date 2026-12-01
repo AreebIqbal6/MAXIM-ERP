@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   ArrowsLeftRight,
@@ -20,6 +20,7 @@ import {
 } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { SlidingTabs } from '../components/SlidingTabs';
+import { isEditableTarget } from '../utils/keyboard';
 
 type QueueTab = 'waiting' | 'decided';
 type TypeFilter = 'All' | ApprovalType;
@@ -32,6 +33,7 @@ export const ApprovalsView: React.FC<{ onShowToast: (msg: string) => void }> = (
 
   const [queueTab, setQueueTab] = useState<QueueTab>('waiting');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('All');
+  const [focusedIdx, setFocusedIdx] = useState(0);
   const [showNewModal, setShowNewModal] = useState(false);
 
   // New approval request form
@@ -103,22 +105,59 @@ export const ApprovalsView: React.FC<{ onShowToast: (msg: string) => void }> = (
     },
   };
 
-  const handleDecision = (item: ApprovalItem, decision: 'approved' | 'rejected') => {
-    const res = decideApproval(item.id, decision);
-    if (!res.ok) {
-      onShowToast(res.error);
-      return;
-    }
-    toast(res.message, {
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          const undoRes = undoApprovalDecision(item.id);
-          if (undoRes.ok) onShowToast(undoRes.message);
+  const handleDecision = useCallback(
+    (item: ApprovalItem, decision: 'approved' | 'rejected') => {
+      const res = decideApproval(item.id, decision);
+      if (!res.ok) {
+        onShowToast(res.error);
+        return;
+      }
+      toast(res.message, {
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            const undoRes = undoApprovalDecision(item.id);
+            if (undoRes.ok) onShowToast(undoRes.message);
+          },
         },
-      },
-    });
-  };
+      });
+    },
+    [decideApproval, undoApprovalDecision, onShowToast]
+  );
+
+  const clampedFocus =
+    visibleItems.length === 0 ? 0 : Math.min(focusedIdx, visibleItems.length - 1);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (showNewModal) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowNewModal(false);
+        }
+        return;
+      }
+      if (isEditableTarget(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const lower = e.key.toLowerCase();
+      if ((e.key === 'ArrowRight' || lower === 'j') && visibleItems.length > 0) {
+        e.preventDefault();
+        setFocusedIdx((i) => (i + 1) % visibleItems.length);
+      } else if ((e.key === 'ArrowLeft' || lower === 'k') && visibleItems.length > 0) {
+        e.preventDefault();
+        setFocusedIdx((i) => (i - 1 + visibleItems.length) % visibleItems.length);
+      } else if (queueTab === 'waiting' && visibleItems[clampedFocus]) {
+        if (lower === 'a') {
+          e.preventDefault();
+          handleDecision(visibleItems[clampedFocus], 'approved');
+        } else if (lower === 'x') {
+          e.preventDefault();
+          handleDecision(visibleItems[clampedFocus], 'rejected');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showNewModal, visibleItems, clampedFocus, queueTab, handleDecision]);
 
   const handleSubmitRequest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -291,10 +330,17 @@ export const ApprovalsView: React.FC<{ onShowToast: (msg: string) => void }> = (
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {visibleItems.map((item) => {
+          {visibleItems.map((item, idx) => {
             const meta = typeMeta[item.type];
+            const isFocused = idx === clampedFocus;
             return (
-              <article key={item.id} className="cadra-card p-5 flex flex-col justify-between gap-4">
+              <article
+                key={item.id}
+                onMouseEnter={() => setFocusedIdx(idx)}
+                className={`cadra-card p-5 flex flex-col justify-between gap-4 transition-[border-color,box-shadow] ${
+                  isFocused ? 'ring-2 ring-[var(--brand-crimson)]' : ''
+                }`}
+              >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 text-[11.5px]">
                     <span

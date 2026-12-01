@@ -1,17 +1,31 @@
-import React, { useEffect, useState } from 'react';
-import { MagnifyingGlass, X } from '@phosphor-icons/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { GODAM_IDS, GodamId } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
+import { KEYBOARD_SHORTCUT_GROUPS } from '../utils/keyboard';
 import { MainNavId } from './TopNav';
 
-export type ModalType = null | 'search' | 'transfer';
+export type ModalType = null | 'search' | 'transfer' | 'shortcuts';
 
 interface AppModalsProps {
   modal: ModalType;
   transferProductId?: string;
   onClose: () => void;
   onNavigate: (nav: MainNavId) => void;
+  onQuickInvoice: () => void;
+  onOpenInvoice?: (invoiceId: string) => void;
+  onOpenPartyLedger?: (partyId: string) => void;
   onShowToast: (msg: string) => void;
+}
+
+interface CommandItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  badgeColor: string;
+  shortcut?: string;
+  onExecute: () => void;
 }
 
 export const AppModals: React.FC<AppModalsProps> = ({
@@ -19,59 +33,240 @@ export const AppModals: React.FC<AppModalsProps> = ({
   transferProductId,
   onClose,
   onNavigate,
+  onQuickInvoice,
+  onOpenInvoice,
+  onOpenPartyLedger,
   onShowToast,
 }) => {
   const { products, customers, invoices, transferStock } = useErpStore();
   const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
   const [selectedProdOverride, setSelectedProdOverride] = useState<string>('');
   const productId = selectedProdOverride || transferProductId || products[0]?.id || '';
   const selectedProd = products.find((p) => p.id === productId);
   const [fromGodam, setFromGodam] = useState<GodamId>('G3');
   const [toGodam, setToGodam] = useState<GodamId>('G1');
   const [qty, setQty] = useState('2');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (modal !== 'search') return;
+    const t = window.setTimeout(() => searchInputRef.current?.focus(), 15);
+    return () => window.clearTimeout(t);
+  }, [modal]);
+
+  const commandResults = useMemo<CommandItem[]>(() => {
+    const qLower = query.trim().toLowerCase();
+    const out: CommandItem[] = [];
+
+    const quickActions: CommandItem[] = [
+      {
+        id: 'act-new-inv',
+        title: 'Create New Invoice (Dual pc/kg)',
+        subtitle: 'Jump straight into Builder — press Ctrl+Enter to post',
+        badge: 'Action',
+        badgeColor: 'text-[var(--brand-crimson)]',
+        shortcut: 'Alt+N',
+        onExecute: () => {
+          onQuickInvoice();
+          onClose();
+        },
+      },
+      {
+        id: 'act-approvals',
+        title: 'Owner Approvals Queue',
+        subtitle: 'Review discounts, bilty vouchers, transfers & write-offs',
+        badge: 'Approvals',
+        badgeColor: 'text-[var(--accent-blue)]',
+        shortcut: 'Alt+2',
+        onExecute: () => {
+          onNavigate('approvals');
+          onClose();
+        },
+      },
+      {
+        id: 'act-calendar',
+        title: 'Plant Calendar & Inbound ETAs',
+        subtitle: 'Invoices due, G1–G5 arriving shipments & tax dates',
+        badge: 'Calendar',
+        badgeColor: 'text-[var(--accent-blue)]',
+        shortcut: 'Alt+3',
+        onExecute: () => {
+          onNavigate('calendar');
+          onClose();
+        },
+      },
+      {
+        id: 'act-desk',
+        title: 'Invoice Desk & Khata Aging',
+        subtitle: 'View bill lifecycle, settle receipts & print A4 / 80mm',
+        badge: 'Invoices',
+        badgeColor: 'text-[var(--brand-crimson)]',
+        shortcut: 'Alt+4',
+        onExecute: () => {
+          onNavigate('invoices');
+          onClose();
+        },
+      },
+      {
+        id: 'act-stock',
+        title: 'Godams G1–G5 & Stock Valuation',
+        subtitle: 'Weighted avg cost, search, filter & quick transfers',
+        badge: 'Stock',
+        badgeColor: 'text-[var(--accent-blue)]',
+        shortcut: 'Alt+5',
+        onExecute: () => {
+          onNavigate('stock');
+          onClose();
+        },
+      },
+      {
+        id: 'act-ledgers',
+        title: 'Auto-Ledgers & Daily Receivable',
+        subtitle: 'Customer Khata, Cash/Bank recoveries & Payables',
+        badge: 'Ledgers',
+        badgeColor: 'text-[var(--accent-emerald)]',
+        shortcut: 'Alt+6',
+        onExecute: () => {
+          onNavigate('ledgers');
+          onClose();
+        },
+      },
+      {
+        id: 'act-cash',
+        title: 'Cash Drawer, Expenses & Shift Z-Report',
+        subtitle: 'Live drawer count, expense vouchers & daily close',
+        badge: 'Cash',
+        badgeColor: 'text-[var(--accent-emerald)]',
+        shortcut: 'Alt+7',
+        onExecute: () => {
+          onNavigate('cash');
+          onClose();
+        },
+      },
+      {
+        id: 'act-reporting',
+        title: 'Forecasting, Evaluation & Monthly Summary',
+        subtitle: 'Customer-wise profit, Excel workbook & 9-week activity dots',
+        badge: 'Reports',
+        badgeColor: 'text-[var(--accent-blue)]',
+        shortcut: 'Alt+8',
+        onExecute: () => {
+          onNavigate('reporting');
+          onClose();
+        },
+      },
+    ];
+
+    if (qLower) {
+      products
+        .filter((p) =>
+          `${p.sku} ${p.brand} ${p.name} ${p.size} ${p.category}`.toLowerCase().includes(qLower)
+        )
+        .slice(0, 6)
+        .forEach((p) =>
+          out.push({
+            id: `prd-${p.id}`,
+            title: `${p.brand} · ${p.name}`,
+            subtitle: `${p.category} · ${p.size} · Avg Rs ${p.avgCost.toLocaleString()}`,
+            badge: 'Stock',
+            badgeColor: 'text-[var(--accent-blue)]',
+            onExecute: () => {
+              onNavigate('stock');
+              onClose();
+            },
+          })
+        );
+
+      customers
+        .filter((c) => `${c.name} ${c.city} ${c.phone ?? ''}`.toLowerCase().includes(qLower))
+        .slice(0, 5)
+        .forEach((c) =>
+          out.push({
+            id: `cust-${c.id}`,
+            title: c.name,
+            subtitle: `${c.city}${c.phone ? ` · ${c.phone}` : ''}`,
+            badge: 'Ledger',
+            badgeColor: 'text-[var(--accent-emerald)]',
+            onExecute: () => {
+              if (onOpenPartyLedger) onOpenPartyLedger(c.id);
+              else onNavigate('ledgers');
+              onClose();
+            },
+          })
+        );
+
+      invoices
+        .filter((inv) => `${inv.id} ${inv.customerName} ${inv.date}`.toLowerCase().includes(qLower))
+        .slice(0, 5)
+        .forEach((inv) =>
+          out.push({
+            id: `inv-${inv.id}`,
+            title: `${inv.id} · ${inv.customerName}`,
+            subtitle: `${inv.date} · Rs ${inv.subtotal.toLocaleString()}`,
+            badge: 'Invoice',
+            badgeColor: 'text-[var(--brand-crimson)]',
+            onExecute: () => {
+              if (onOpenInvoice) onOpenInvoice(inv.id);
+              else onNavigate('invoices');
+              onClose();
+            },
+          })
+        );
+    }
+
+    quickActions
+      .filter(
+        (a) =>
+          !qLower ||
+          a.title.toLowerCase().includes(qLower) ||
+          a.subtitle.toLowerCase().includes(qLower) ||
+          a.badge.toLowerCase().includes(qLower)
+      )
+      .forEach((a) => out.push(a));
+
+    return out;
+  }, [query, products, customers, invoices, onQuickInvoice, onNavigate, onOpenInvoice, onOpenPartyLedger, onClose]);
+
+  const clampedIdx =
+    commandResults.length === 0 ? 0 : Math.min(activeIdx, commandResults.length - 1);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && modal) onClose();
+      if (!modal) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (modal === 'search' && commandResults.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setActiveIdx((i) => (i + 1) % commandResults.length);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setActiveIdx((i) => (i - 1 + commandResults.length) % commandResults.length);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          commandResults[clampedIdx]?.onExecute();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modal, onClose]);
+  }, [modal, onClose, commandResults, clampedIdx]);
 
   if (!modal) return null;
 
-  const quickLinks: { label: string; sub: string; nav: MainNavId }[] = [
-    { label: 'Invoice Desk · Walking & Party Billing', sub: 'Multi-godam fallback, lifecycle stepper & PDF/Thermal', nav: 'invoices' },
-    { label: 'Owner Approvals Queue', sub: 'Sign off discounts, bilty vouchers, transfers & write-offs', nav: 'approvals' },
-    { label: 'Plant Calendar & Due Schedule', sub: 'Invoices due, G1–G5 inbound ETAs & FBR tax dates', nav: 'calendar' },
-    { label: 'Godams G1–G5 & Stock Valuation', sub: 'Weighted avg cost, search & filter', nav: 'stock' },
-    { label: 'Auto-Ledgers & Daily Receivable', sub: 'Naeem Quetta, Cash, Bank, Advance', nav: 'ledgers' },
-    { label: 'Cash Drawer & Expense Sheet', sub: 'Live drawer balance & Shift Z-Report', nav: 'cash' },
-    { label: 'Forecasting, Evaluation & Monthly Summary', sub: 'Customer-wise profit, Excel & activity dots', nav: 'reporting' },
-  ];
-
-  const qLower = query.trim().toLowerCase();
-  const matchingProducts = qLower
-    ? products.filter((p) =>
-        `${p.sku} ${p.brand} ${p.name} ${p.size} ${p.category}`.toLowerCase().includes(qLower)
-      )
-    : [];
-  const matchingCustomers = qLower
-    ? customers.filter((c) => `${c.name} ${c.city} ${c.phone ?? ''}`.toLowerCase().includes(qLower))
-    : [];
-  const matchingInvoices = qLower
-    ? invoices.filter((inv) =>
-        `${inv.id} ${inv.customerName} ${inv.date}`.toLowerCase().includes(qLower)
-      )
-    : [];
-
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[3px]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg cadra-card p-5 shadow-[var(--shadow-dock)] animate-[modalIn_180ms_cubic-bezier(0.23,1,0.32,1)]"
+        className={`w-full ${
+          modal === 'shortcuts' ? 'max-w-2xl' : 'max-w-lg'
+        } cadra-card p-5 shadow-[var(--shadow-dock)] animate-[modalIn_180ms_cubic-bezier(0.23,1,0.32,1)]`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -81,12 +276,18 @@ export const AppModals: React.FC<AppModalsProps> = ({
             <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
               <MagnifyingGlass size={17} className="text-[var(--text-muted)]" />
               <input
-                autoFocus
+                ref={searchInputRef}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search Brand, Size (26&quot; 2x25), 4 Row, Godam, or Module..."
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActiveIdx(0);
+                }}
+                placeholder="Type Brand, Size, Invoice #, Party, or Action (↑↓ + Enter)..."
                 className="flex-1 bg-transparent text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border-none outline-none"
               />
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--text-muted)]">
+                Esc
+              </kbd>
               <button
                 type="button"
                 onClick={onClose}
@@ -97,94 +298,109 @@ export const AppModals: React.FC<AppModalsProps> = ({
               </button>
             </div>
 
-            <div className="mt-3 space-y-1 max-h-72 overflow-y-auto">
-              {matchingProducts.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate('stock');
-                    onClose();
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer flex justify-between items-center text-[12.5px]"
-                >
-                  <div>
-                    <div className="font-semibold text-[var(--text-primary)]">
-                      {p.brand} · {p.name}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {p.category} · {p.size} · Avg Rs {p.avgCost.toLocaleString()}
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-semibold text-[var(--accent-blue)]">Stock</span>
-                </button>
-              ))}
-
-              {matchingCustomers.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate('ledgers');
-                    onClose();
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer flex justify-between items-center text-[12.5px]"
-                >
-                  <div>
-                    <div className="font-semibold text-[var(--text-primary)]">{c.name}</div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {c.city} {c.phone ? `· ${c.phone}` : ''}
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-semibold text-[var(--accent-emerald)]">Ledger</span>
-                </button>
-              ))}
-
-              {matchingInvoices.map((inv) => (
-                <button
-                  key={inv.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate('invoices');
-                    onClose();
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer flex justify-between items-center text-[12.5px]"
-                >
-                  <div>
-                    <div className="font-semibold text-[var(--text-primary)]">
-                      {inv.id} · {inv.customerName}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                      {inv.date} · Rs {inv.subtotal.toLocaleString()}
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-semibold text-[var(--brand-crimson)]">Invoice</span>
-                </button>
-              ))}
-
-              {quickLinks
-                .filter(
-                  (q) =>
-                    !query.trim() ||
-                    q.label.toLowerCase().includes(query.toLowerCase()) ||
-                    q.sub.toLowerCase().includes(query.toLowerCase())
-                )
-                .map((link) => (
+            <div className="mt-3 space-y-1 max-h-80 overflow-y-auto pr-1">
+              {commandResults.map((item, idx) => {
+                const isSelected = idx === clampedIdx;
+                return (
                   <button
-                    key={link.label}
+                    key={item.id}
                     type="button"
-                    onClick={() => {
-                      onNavigate(link.nav);
-                      onClose();
-                    }}
-                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={item.onExecute}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl cursor-pointer flex justify-between items-center gap-3 transition-colors ${
+                      isSelected
+                        ? 'bg-[var(--brand-navy)] text-white'
+                        : 'hover:bg-[var(--bg-surface-subtle)] text-[var(--text-primary)]'
+                    }`}
                   >
-                    <div className="text-[13px] font-medium text-[var(--text-primary)]">
-                      {link.label}
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-semibold truncate">{item.title}</div>
+                      <div
+                        className={`text-[11px] truncate ${
+                          isSelected ? 'text-slate-300' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {item.subtitle}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">{link.sub}</div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {item.shortcut && (
+                        <kbd
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
+                            isSelected
+                              ? 'bg-white/15 border-white/25 text-white'
+                              : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {item.shortcut}
+                        </kbd>
+                      )}
+                      <span
+                        className={`text-[11px] font-semibold ${
+                          isSelected ? 'text-white' : item.badgeColor
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    </div>
                   </button>
-                ))}
+                );
+              })}
+
+              {commandResults.length === 0 && (
+                <div className="py-6 text-center text-[12px] text-[var(--text-muted)]">
+                  No matching SKUs, customers, invoices, or commands.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {modal === 'shortcuts' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
+              <div className="inline-flex items-center gap-2 text-[15px] font-bold text-[var(--text-primary)]">
+                <Keyboard size={18} className="text-[var(--brand-crimson)]" />
+                <span>Keyboard-First Counter Controls (Zero Mouse Required)</span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close shortcuts guide"
+                className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[12px]">
+              {KEYBOARD_SHORTCUT_GROUPS.map((grp) => (
+                <div
+                  key={grp.group}
+                  className="p-3.5 rounded-2xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2"
+                >
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-crimson)]">
+                    {grp.group}
+                  </div>
+                  <div className="space-y-1.5">
+                    {grp.items.map((it) => (
+                      <div key={it.label} className="flex items-center justify-between gap-2">
+                        <span className="text-[var(--text-secondary)]">{it.label}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {it.keys.map((k) => (
+                            <kbd
+                              key={k}
+                              className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[10.5px] font-mono font-semibold text-[var(--text-primary)]"
+                            >
+                              {k}
+                            </kbd>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -228,6 +444,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
                   Product
                 </span>
                 <select
+                  autoFocus
                   value={productId}
                   onChange={(e) => setSelectedProdOverride(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
@@ -296,13 +513,13 @@ export const AppModals: React.FC<AppModalsProps> = ({
                 onClick={onClose}
                 className="px-4 py-1.5 rounded-full border border-[var(--border-subtle)] text-[12px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
-                Cancel
+                Cancel [Esc]
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press"
               >
-                Confirm Transfer
+                Confirm Transfer [Enter]
               </button>
             </div>
           </form>

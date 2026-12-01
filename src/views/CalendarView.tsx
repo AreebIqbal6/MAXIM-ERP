@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Bell,
@@ -15,6 +15,7 @@ import { SCHEDULE_CATEGORIES, ScheduleCategory, ScheduleEvent } from '../schemas
 import { useErpStore } from '../store/useErpStore';
 import { SlidingTabs } from '../components/SlidingTabs';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
+import { isEditableTarget } from '../utils/keyboard';
 import { MainNavId } from '../components/TopNav';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -148,6 +149,43 @@ export const CalendarView: React.FC<{
   }, [selectedIso]);
 
   const selectedDayEvents = eventsByDate.get(selectedIso) ?? [];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (showAddModal) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowAddModal(false);
+        }
+        return;
+      }
+      if (isEditableTarget(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+
+      const stepMap: Record<string, number> = {
+        ArrowLeft: -1,
+        ArrowRight: 1,
+        ArrowUp: -7,
+        ArrowDown: 7,
+      };
+      if (stepMap[e.key] !== undefined && viewMode === 'month') {
+        e.preventDefault();
+        const curMs = Date.parse(`${selectedIso}T00:00:00Z`);
+        if (Number.isFinite(curMs)) {
+          const nextDt = new Date(curMs + stepMap[e.key] * 86_400_000);
+          setSelectedIso(nextDt.toISOString().slice(0, 10));
+          setCursorYear(nextDt.getUTCFullYear());
+          setCursorMonth0(nextDt.getUTCMonth());
+        }
+        return;
+      }
+      if (e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        setViewMode((m) => (m === 'month' ? 'agenda' : 'month'));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showAddModal, selectedIso, viewMode]);
 
   const shiftMonth = (delta: number) => {
     const dt = new Date(Date.UTC(cursorYear, cursorMonth0 + delta, 1));

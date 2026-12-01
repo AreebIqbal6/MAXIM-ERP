@@ -10,6 +10,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { VersionGate } from './components/VersionGate';
 import { PageHeader } from './components/PageHeader';
 import { AppModals, ModalType } from './components/AppModals';
+import { isEditableTarget } from './utils/keyboard';
 
 const DashboardView = lazy(() =>
   import('./views/DashboardView').then((m) => ({ default: m.DashboardView }))
@@ -79,6 +80,12 @@ export function App() {
     'stock'
   );
   const [modal, setModal] = useState<ModalType>(null);
+  const [invoiceInitialTab, setInvoiceInitialTab] = useState<'desk' | 'builder' | 'aging' | 'reminders'>('desk');
+  const [selectedInvoiceDeepLink, setSelectedInvoiceDeepLink] = useState<string | undefined>(undefined);
+  const [invoiceKeyCounter, setInvoiceKeyCounter] = useState(0);
+  const [selectedLedgerPartyId, setSelectedLedgerPartyId] = useState<string>('ALL');
+  const [ledgerKeyCounter, setLedgerKeyCounter] = useState(0);
+  const [transferProductId, setTransferProductId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -119,12 +126,67 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setModal('search');
+        setModal((m) => (m === 'search' ? null : 'search'));
+        return;
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const navByDigit: Record<string, MainNavId> = {
+          '1': 'dashboard',
+          '2': 'approvals',
+          '3': 'calendar',
+          '4': 'invoices',
+          '5': 'stock',
+          '6': 'ledgers',
+          '7': 'cash',
+          '8': 'reporting',
+          '9': 'setup',
+        };
+        if (navByDigit[e.key]) {
+          e.preventDefault();
+          const target = navByDigit[e.key];
+          if (target === 'invoices') {
+            setInvoiceInitialTab('desk');
+            setSelectedInvoiceDeepLink(undefined);
+            setInvoiceKeyCounter((c) => c + 1);
+          }
+          setRouteState(target);
+          const p = NAV_PATHS[target];
+          if (window.location.pathname !== p) window.history.pushState({}, '', p);
+          return;
+        }
+        const altKey = e.key.toLowerCase();
+        if (altKey === 'n') {
+          e.preventDefault();
+          setInvoiceInitialTab('builder');
+          setSelectedInvoiceDeepLink(undefined);
+          setInvoiceKeyCounter((c) => c + 1);
+          setRouteState('invoices');
+          if (window.location.pathname !== '/invoices') window.history.pushState({}, '', '/invoices');
+          return;
+        }
+        if (altKey === 't') {
+          e.preventDefault();
+          setTransferProductId(undefined);
+          setModal('transfer');
+          return;
+        }
+      }
+
+      if (isEditableTarget(e.target) || modal) return;
+
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setModal('shortcuts');
+      } else if (e.key === '/' && routeState !== 'stock' && routeState !== 'invoices') {
+        e.preventDefault();
+        e.stopPropagation();
+        window.setTimeout(() => setModal('search'), 0);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [modal, routeState]);
 
   const navigate = useCallback(
     (nav: MainNavId, stockTab: 'stock' | 'godams' | 'intake' | 'new-sku' = 'stock') => {
@@ -162,13 +224,6 @@ export function App() {
     () => approvals.filter((a) => a.status === 'pending').length,
     [approvals]
   );
-
-  const [invoiceInitialTab, setInvoiceInitialTab] = useState<'desk' | 'builder' | 'aging' | 'reminders'>('desk');
-  const [selectedInvoiceDeepLink, setSelectedInvoiceDeepLink] = useState<string | undefined>(undefined);
-  const [invoiceKeyCounter, setInvoiceKeyCounter] = useState(0);
-  const [selectedLedgerPartyId, setSelectedLedgerPartyId] = useState<string>('ALL');
-  const [ledgerKeyCounter, setLedgerKeyCounter] = useState(0);
-  const [transferProductId, setTransferProductId] = useState<string | undefined>(undefined);
 
   const openInvoiceBuilder = useCallback(() => {
     setInvoiceInitialTab('builder');
@@ -287,6 +342,7 @@ export function App() {
         onQuickInvoice={openInvoiceBuilder}
         onOpenTransfer={() => openTransferModal()}
         onOpenGodams={() => navigate('stock', 'godams')}
+        onOpenShortcuts={() => setModal('shortcuts')}
       />
 
       <main id="main-content" className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 xl:pl-16 pt-2">
@@ -365,16 +421,22 @@ export function App() {
       />
       <VersionGate />
 
-      <AppModals
-        modal={modal}
-        transferProductId={transferProductId}
-        onClose={() => {
-          setTransferProductId(undefined);
-          setModal(null);
-        }}
-        onNavigate={(nav) => navigate(nav)}
-        onShowToast={showToast}
-      />
+      {modal && (
+        <AppModals
+          key={modal}
+          modal={modal}
+          transferProductId={transferProductId}
+          onClose={() => {
+            setTransferProductId(undefined);
+            setModal(null);
+          }}
+          onNavigate={(nav) => navigate(nav)}
+          onQuickInvoice={openInvoiceBuilder}
+          onOpenInvoice={openInvoiceById}
+          onOpenPartyLedger={openPartyLedger}
+          onShowToast={showToast}
+        />
+      )}
 
       <Toaster position="bottom-right" theme={theme} richColors closeButton />
     </div>

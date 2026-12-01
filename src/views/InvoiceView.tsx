@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Check,
@@ -22,6 +22,7 @@ import { computeInvoiceAgingSummary } from '../engine/analytics';
 import { SlidingTabs } from '../components/SlidingTabs';
 import { ReceiptModal } from '../components/ReceiptModal';
 import { buildWhatsAppUrl, generateInvoiceWhatsAppText } from '../utils/whatsapp';
+import { isEditableTarget } from '../utils/keyboard';
 
 type InvoiceTab = 'desk' | 'builder' | 'aging' | 'reminders';
 type DeskFilter = 'all' | 'overdue' | 'partial' | 'paid';
@@ -63,6 +64,10 @@ export const InvoiceView: React.FC<{
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
   const [quickPayAmount, setQuickPayAmount] = useState('');
   const [quickPayMethod, setQuickPayMethod] = useState<'Cash' | 'Bank'>('Cash');
+
+  const deskSearchRef = useRef<HTMLInputElement>(null);
+  const builderFormRef = useRef<HTMLFormElement>(null);
+  const builderCustomerRef = useRef<HTMLSelectElement>(null);
 
   // New Invoice Builder State
   const firstProd = products[0];
@@ -133,7 +138,7 @@ export const InvoiceView: React.FC<{
   const invoiceSubtotal = lineCalculations.reduce((s, r) => s + r.amounts.lineTotal, 0);
   const invoiceProfit = lineCalculations.reduce((s, r) => s + r.amounts.lineProfit, 0);
 
-  const addDraftLine = () => {
+  const addDraftLine = useCallback(() => {
     const p = products[0];
     if (!p) return;
     setLines((prev) => [
@@ -148,7 +153,88 @@ export const InvoiceView: React.FC<{
         sellRate: p.sellPrice,
       },
     ]);
-  };
+  }, [products]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (activeReceipt) return;
+
+      if (activeTab === 'builder') {
+        if (e.key === 'F2') {
+          e.preventDefault();
+          addDraftLine();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          builderFormRef.current?.requestSubmit();
+          return;
+        }
+      }
+
+      if (e.key === 'Escape' && document.activeElement === deskSearchRef.current) {
+        deskSearchRef.current?.blur();
+        return;
+      }
+
+      if (isEditableTarget(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if (activeTab === 'desk') {
+        const lower = e.key.toLowerCase();
+        if (e.key === '/') {
+          e.preventDefault();
+          e.stopPropagation();
+          window.requestAnimationFrame(() => deskSearchRef.current?.focus());
+          return;
+        }
+        if (lower === 'n') {
+          e.preventDefault();
+          setActiveTab('builder');
+          window.setTimeout(() => builderCustomerRef.current?.focus(), 40);
+          return;
+        }
+        if (filteredDeskInvoices.length > 0) {
+          const curIdx = filteredDeskInvoices.findIndex((i) => i.id === selectedInvoice?.id);
+          if (e.key === 'ArrowDown' || lower === 'j') {
+            e.preventDefault();
+            const next = filteredDeskInvoices[(Math.max(0, curIdx) + 1) % filteredDeskInvoices.length];
+            if (next) setSelectedInvoiceId(next.id);
+            return;
+          }
+          if (e.key === 'ArrowUp' || lower === 'k') {
+            e.preventDefault();
+            const prev =
+              filteredDeskInvoices[
+                (Math.max(0, curIdx) - 1 + filteredDeskInvoices.length) % filteredDeskInvoices.length
+              ];
+            if (prev) setSelectedInvoiceId(prev.id);
+            return;
+          }
+          if ((lower === 'r' || e.key === 'Enter') && selectedInvoice) {
+            e.preventDefault();
+            setActiveReceipt(selectedInvoice);
+            return;
+          }
+          if (lower === 'p' && selectedInvoice && !selectedCustomerObj?.isWalking) {
+            e.preventDefault();
+            setPayingInvoiceId(selectedInvoice.id);
+            setQuickPayAmount(String(selectedStatusMeta?.balanceDue || 25000));
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    activeReceipt,
+    activeTab,
+    addDraftLine,
+    filteredDeskInvoices,
+    selectedInvoice,
+    selectedCustomerObj,
+    selectedStatusMeta,
+  ]);
 
   const updateLine = (key: string, patch: Partial<DraftLine>) => {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -392,12 +478,16 @@ export const InvoiceView: React.FC<{
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">
               <MagnifyingGlass size={14} className="text-[var(--text-muted)] shrink-0" />
               <input
+                ref={deskSearchRef}
                 type="text"
                 value={deskSearch}
                 onChange={(e) => setDeskSearch(e.target.value)}
-                placeholder="Search INV #, party, date..."
+                placeholder="Search INV #, party, date (↑↓ browse · R receipt)..."
                 className="w-full bg-transparent text-[12px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
               />
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[9.5px] font-mono text-[var(--text-muted)]">
+                /
+              </kbd>
             </div>
 
             <div className="space-y-1.5 max-h-[520px] overflow-y-auto pr-1">
@@ -670,6 +760,7 @@ export const InvoiceView: React.FC<{
                     className="p-3.5 rounded-2xl bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] flex flex-wrap items-center gap-2.5 text-[12px]"
                   >
                     <input
+                      autoFocus
                       type="number"
                       min={1}
                       required
@@ -720,10 +811,12 @@ export const InvoiceView: React.FC<{
                     <button
                       type="button"
                       onClick={() => setActiveReceipt(selectedInvoice)}
+                      title="Shortcut: R or Enter"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] text-[12px] font-semibold text-[var(--accent-blue)] hover:bg-[var(--bg-surface-muted)] cursor-pointer btn-press"
                     >
                       <FilePdf size={14} weight="bold" />
                       <span>Receipt / PDF</span>
+                      <span className="opacity-65 text-[9.5px] hidden sm:inline">[R]</span>
                     </button>
                   </div>
 
@@ -734,10 +827,12 @@ export const InvoiceView: React.FC<{
                         setPayingInvoiceId(selectedInvoice.id);
                         setQuickPayAmount(String(selectedStatusMeta?.balanceDue || 25000));
                       }}
+                      title="Shortcut: P"
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold cursor-pointer btn-press shadow-xs"
                     >
                       <CurrencyDollar size={14} weight="bold" />
                       <span>Record payment</span>
+                      <span className="opacity-75 text-[9.5px] hidden sm:inline">[P]</span>
                     </button>
                   )}
                 </div>
@@ -750,8 +845,8 @@ export const InvoiceView: React.FC<{
       {/* TAB 2: Dual-Unit (pc/kg) Multi-Godam Fallback Invoice Builder */}
       {activeTab === 'builder' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <form onSubmit={handleBuilderSubmit} className="lg:col-span-8 cadra-card p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3">
+          <form ref={builderFormRef} onSubmit={handleBuilderSubmit} className="lg:col-span-8 cadra-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--text-primary)]">
                 <Receipt size={16} />
                 <span>Create Invoice (Walking &amp; Party · Multi-Godam Fallback)</span>
@@ -759,11 +854,37 @@ export const InvoiceView: React.FC<{
               <button
                 type="button"
                 onClick={addDraftLine}
+                title="Shortcut: F2"
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11.5px] font-medium cursor-pointer btn-press"
               >
                 <Plus size={13} />
-                <span>Add Line</span>
+                <span>Add Line [F2]</span>
               </button>
+            </div>
+
+            {/* 1-Click Fast Party & Mode Presets */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-semibold text-[var(--text-muted)] mr-1">1-Click Preset:</span>
+              {customers.slice(0, 4).map((c) => {
+                const isCur = customerId === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setCustomerId(c.id);
+                      setPaymentMethod(c.isWalking ? 'Cash' : 'Credit');
+                    }}
+                    className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer transition-colors ${
+                      isCur
+                        ? 'bg-[var(--brand-navy)] text-white'
+                        : 'bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {c.isWalking ? 'Walking (Cash)' : `${c.name} (Khata)`}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px]">
@@ -772,6 +893,8 @@ export const InvoiceView: React.FC<{
                   Customer / Walking
                 </span>
                 <select
+                  ref={builderCustomerRef}
+                  autoFocus
                   value={customerId}
                   onChange={(e) => {
                     const nextId = e.target.value;
@@ -1023,9 +1146,10 @@ export const InvoiceView: React.FC<{
                 )}
                 <button
                   type="submit"
+                  title="Shortcut: Ctrl+Enter"
                   className="px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12.5px] font-semibold cursor-pointer btn-press shadow-xs"
                 >
-                  Post Invoice &amp; Auto-Ledger
+                  Post Invoice [Ctrl+Enter]
                 </button>
               </div>
             </div>

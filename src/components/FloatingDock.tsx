@@ -1,5 +1,13 @@
 import React from 'react';
-import { ArrowsLeftRight, Globe, MagnifyingGlass, Moon, Plus, Sun } from '@phosphor-icons/react';
+import {
+  ArrowsLeftRight,
+  Globe,
+  Keyboard,
+  MagnifyingGlass,
+  Moon,
+  Plus,
+  Sun,
+} from '@phosphor-icons/react';
 
 interface FloatingDockProps {
   theme: 'light' | 'dark';
@@ -8,6 +16,7 @@ interface FloatingDockProps {
   onQuickInvoice: () => void;
   onOpenTransfer: () => void;
   onOpenGodams: () => void;
+  onOpenShortcuts: () => void;
 }
 
 export const FloatingDock: React.FC<FloatingDockProps> = ({
@@ -17,23 +26,24 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   onQuickInvoice,
   onOpenTransfer,
   onOpenGodams,
+  onOpenShortcuts,
 }) => {
   const buttons = [
     {
       id: 'search',
-      label: 'Search (Ctrl+K)',
+      label: 'Search (Ctrl+K or /)',
       icon: <MagnifyingGlass size={16} />,
       onClick: onOpenSearch,
     },
     {
       id: 'add',
-      label: 'New Invoice',
+      label: 'New Invoice (Alt+N)',
       icon: <Plus size={16} />,
       onClick: onQuickInvoice,
     },
     {
       id: 'transfer',
-      label: 'Transfer Stock (G1–G5)',
+      label: 'Transfer Stock (Alt+T)',
       icon: <ArrowsLeftRight size={16} />,
       onClick: onOpenTransfer,
     },
@@ -45,9 +55,15 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
     },
     {
       id: 'sites',
-      label: '5 Godams (G1–G5)',
+      label: '5 Godams (Alt+5)',
       icon: <Globe size={16} />,
       onClick: onOpenGodams,
+    },
+    {
+      id: 'keys',
+      label: 'Keyboard Shortcuts (?)',
+      icon: <Keyboard size={16} />,
+      onClick: onOpenShortcuts,
     },
   ];
 

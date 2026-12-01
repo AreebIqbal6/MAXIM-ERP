@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   DownloadSimple,
@@ -12,6 +12,7 @@ import type { Invoice } from '../schemas/erpSchemas';
 import { buildWhatsAppUrl, generateInvoiceWhatsAppText } from '../utils/whatsapp';
 import { amountToWordsPkr } from '../utils/currency';
 import { saveInvoiceBackupBundle } from '../utils/autoBackup';
+import { isEditableTarget } from '../utils/keyboard';
 
 interface ReceiptModalProps {
   invoice: Invoice | null;
@@ -89,6 +90,45 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     return result;
   }, [invoice]);
 
+  const handleDownloadPdf = useCallback(async () => {
+    if (!sheetRef.current || !invoice) return;
+    setDownloading(true);
+    try {
+      const { exportReceiptElementToPdf } = await import('../utils/exportPdf');
+      await exportReceiptElementToPdf(sheetRef.current, invoice.id);
+      onShowToast(`Saved Maxim-Thermal-${invoice.id}.pdf`);
+    } catch {
+      onShowToast('PDF export failed — try Print instead');
+    } finally {
+      setDownloading(false);
+    }
+  }, [invoice, onShowToast]);
+
+  useEffect(() => {
+    if (!invoice) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (isEditableTarget(e.target)) return;
+      const lower = e.key.toLowerCase();
+      if (lower === 't') {
+        e.preventDefault();
+        setLayoutMode((m) => (m === 'a4' ? 'thermal' : 'a4'));
+      } else if (lower === 'p') {
+        e.preventDefault();
+        window.print();
+      } else if (lower === 'd') {
+        e.preventDefault();
+        void handleDownloadPdf();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [invoice, onClose, handleDownloadPdf]);
+
   if (!invoice) return null;
 
   const billBalance = Math.max(0, invoice.subtotal - invoice.paidAmount);
@@ -102,20 +142,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
       offset += chunks[i].length;
     }
     return offset;
-  };
-
-  const handleDownloadPdf = async () => {
-    if (!sheetRef.current) return;
-    setDownloading(true);
-    try {
-      const { exportReceiptElementToPdf } = await import('../utils/exportPdf');
-      await exportReceiptElementToPdf(sheetRef.current, invoice.id);
-      onShowToast(`Saved Maxim-Thermal-${invoice.id}.pdf`);
-    } catch {
-      onShowToast('PDF export failed — try Print instead');
-    } finally {
-      setDownloading(false);
-    }
   };
 
   const handleSaveBackup = async () => {
@@ -164,13 +190,14 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               <button
                 type="button"
                 onClick={() => setLayoutMode('thermal')}
+                title="Shortcut: T"
                 className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer ${
                   layoutMode === 'thermal'
                     ? 'bg-[var(--brand-navy)] text-white'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                80mm Thermal
+                80mm Thermal <span className="opacity-65 text-[9.5px] hidden sm:inline">[T]</span>
               </button>
             </div>
           </div>
@@ -189,10 +216,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               type="button"
               onClick={handleDownloadPdf}
               disabled={downloading}
+              title="Shortcut: D"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press disabled:opacity-60"
             >
               <DownloadSimple size={13} weight="bold" />
               <span>{downloading ? 'Saving...' : 'PDF'}</span>
+              <span className="opacity-65 text-[9.5px] hidden sm:inline">[D]</span>
             </button>
             <button
               type="button"
@@ -205,14 +234,17 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
+              title="Shortcut: P"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
             >
               <Printer size={13} />
               <span>Print</span>
+              <span className="opacity-75 text-[9.5px] hidden sm:inline">[P]</span>
             </button>
             <button
               type="button"
               onClick={onClose}
+              title="Close (Esc)"
               aria-label="Close receipt modal"
               className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer"
             >

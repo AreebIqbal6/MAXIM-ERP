@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowsLeftRight,
   ChartPieSlice,
@@ -20,6 +20,7 @@ import { filterProducts, getStockValuation, getTotalStock } from '../engine/inve
 import { GodamsView } from './GodamsView';
 import { GodamFiveDotStrip } from '../components/ActivityDotMatrix';
 import { SlidingTabs } from '../components/SlidingTabs';
+import { isEditableTarget } from '../utils/keyboard';
 
 interface InventoryViewProps {
   initialSubTab?: 'stock' | 'godams' | 'intake' | 'new-sku';
@@ -50,7 +51,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [prodQty, setProdQty] = useState('5');
 
   // Filter criteria (Brand Name, Size, Categories, Godam)
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && document.activeElement === searchInputRef.current) {
+        searchInputRef.current?.blur();
+        return;
+      }
+      if (isEditableTarget(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === '/' && subTab === 'stock') {
+        e.preventDefault();
+        e.stopPropagation();
+        window.requestAnimationFrame(() => searchInputRef.current?.focus());
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [subTab]);
   const [brandFilter, setBrandFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState<ProductCategory | 'All'>('All');
   const [sizeFilter, setSizeFilter] = useState('All');
@@ -496,13 +515,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <div className="relative">
                 <MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search 4 Row, 26&quot; 2x25, King..."
                   aria-label="Search inventory"
-                  className="w-full pl-8 pr-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+                  className="w-full pl-8 pr-8 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
                 />
+                <kbd className="pointer-events-none hidden sm:inline-block absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[9.5px] font-mono text-[var(--text-muted)]">
+                  /
+                </kbd>
               </div>
 
               <select
