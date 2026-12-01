@@ -281,3 +281,17 @@ Maxim Thermal Engineering's UI looks unmistakable because it rejects soft, gener
 * **Header Underline & Tab Slide:** Smooth GPU `transform: scaleX(...)` / GSAP `slidePill` (`0.28s`–`0.36s`), zero layout shift.
 * **Accessibility (`WCAG 2.1 AA`):** Visible `2px solid #0F2A4D` (`#FFFFFF` in dark mode) `:focus-visible` outlines on every control; skip-to-content link; semantic `<header>`, `<nav>`, `<main>`, `<footer>`; `prefers-reduced-motion` disables counter arc rotation and transitions.
 * **Print Stylesheet:** `@media print` strips navigation, dock, and mobile bars cleanly so A4 invoices and ledger statements print crisp monochrome-compatible black/crimson ink on white paper.
+
+---
+
+## 9. Invelo UI Integration Blueprint (1-to-1 Maxim Factory Scope Alignment)
+
+The **Invelo** interactive prototype patterns are mapped directly onto Maxim Thermal Engineering's radiator & heat-exchanger operations with zero mock agency content:
+
+| Invelo UI Surface | Maxim Thermal Engineering Factory Mapping | Live Data & Action Wiring |
+|---|---|---|
+| **Floating Icon Capsule Pill Bar** | Dark Navy (`#0F2A4D`) centered pill containing compact icon triggers; active module expands via Framer Motion `layoutId` spring (`stiffness: 400, damping: 30`) into a Thermal Crimson (`#C62828`) pill with live pending badges. | `TopNav.tsx` (Desktop) + horizontal capsule strip & `MobileBottomNav.tsx` (Phone `<= 1023px`) |
+| **Overview (`/`): Health Gauge + Next Up + 4 Bento Cards** | Contextual greeting (`Good morning/afternoon, Maxim Team`), period-switchable (`30d \| 6m \| 12m`) Revenue/Cost Spline, live Semicircular **Receivables Health** score (`computeReceivablesHealth`), interactive **Next Up** plant checklist, 2×2 action tiles (`Drawer`, `Khata`, `Inbound ETAs`, `Waiting Approvals`), top Pakistani wholesale dealers leaderboard, and **5-Godam (`G1–G5`) Snapshot Bar**. | `DashboardView.tsx` + `src/engine/analytics.ts` |
+| **Approvals (`/approvals`)** | Owner sign-off queue for **Early-Payment Khata Discounts** (`DSC-*`), **Freight/Dispatch Expense Vouchers** (`EXP-*`), **Godam Damage Write-offs** (`WRF-*`), and **Inter-Godam Transfers** (`TRF-*`). Supports `Waiting on you` \| `Decided`, type filters with counts, `+ Submit Request`, and Sonner dark `Undo` toasts. | `ApprovalsView.tsx` + `decideApproval` / `undoApprovalDecision` atomically mutate Cash Expenses, Inventory & Ledgers |
+| **Calendar (`/calendar`)** | Monthly interactive grid + `Agenda` switcher consolidating **Invoices due**, **G1–G5 Inbound container ETAs** (`INB-201..203`), **Collections**, and **FBR Tax / Cycle Counts** with Right-Hand Day Inspector (`WhatsApp Remind`, `Receive into Godam`, `Mark Done`, `+ Schedule Event`). | `CalendarView.tsx` + `useErpStore` (`scheduleEvents` + `inboundOrders`) |
+| **Invoices (`/invoices`): Invoice Desk Master-Detail** | Top **Total Unpaid** card with 4-segment aging bar (`Settled`, `Current`, `8–15d`, `16d+`), left searchable queue (`All \| Overdue \| Partial \| Paid`), right interactive invoice sheet featuring the **5-step Lifecycle Stepper** (`Created -> Dispatched -> Delivered -> Due -> Paid`), inline `Record Payment`, WhatsApp dispatch, Excel workbook export, and our existing Dual-Unit (`pc/kg`) + Multi-Godam Fallback **New Invoice Builder** + DMS-grade **A4 / 80mm Thermal Receipt Modal**. | `InvoiceView.tsx` + `ReceiptModal.tsx` + `computeInvoiceAgingSummary` |

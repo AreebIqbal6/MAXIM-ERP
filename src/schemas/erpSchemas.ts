@@ -241,3 +241,81 @@ export interface ExpenseRecord {
   amount: number;
   method: 'Cash' | 'Bank';
 }
+
+export const APPROVAL_TYPES = ['Discount', 'Expense', 'Write-off', 'Transfer'] as const;
+export type ApprovalType = (typeof APPROVAL_TYPES)[number];
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export const CreateApprovalSchema = z.object({
+  type: z.enum(APPROVAL_TYPES),
+  title: z.string().trim().min(3, 'Enter request summary').max(120),
+  numericAmount: z.number().nonnegative().max(100000000),
+  amountLabel: z.string().trim().min(1).max(40),
+  targetPartyOrGodam: z.string().trim().min(2, 'Enter party or godam').max(80),
+  reason: z.string().trim().min(3, 'Enter justification note').max(200),
+  requestedBy: z.string().trim().min(2).max(60),
+  requesterRole: z.string().trim().min(2).max(40),
+  productId: z.string().optional(),
+  godam: GodamIdSchema.optional(),
+  toGodam: GodamIdSchema.optional(),
+  qty: z.number().int().positive().optional(),
+  expenseCategory: z
+    .enum([
+      'Factory Labor',
+      'Electricity & Fuel',
+      'Freight & Cartage',
+      'Materials & Consumables',
+      'Rent & Overhead',
+    ])
+    .optional(),
+});
+
+export interface ApprovalItem {
+  id: string;
+  refCode: string;
+  type: ApprovalType;
+  title: string;
+  numericAmount: number;
+  amountLabel: string;
+  targetPartyOrGodam: string;
+  reason: string;
+  requestedBy: string;
+  requesterRole: string;
+  requestedAtLabel: string;
+  createdDate: string;
+  status: ApprovalStatus;
+  decidedAt?: string;
+  productId?: string;
+  godam?: GodamId;
+  toGodam?: GodamId;
+  qty?: number;
+  expenseCategory?: ExpenseRecord['category'];
+}
+
+export const SCHEDULE_CATEGORIES = [
+  'invoice_due',
+  'inbound_batch',
+  'collection',
+  'tax_audit',
+] as const;
+export type ScheduleCategory = (typeof SCHEDULE_CATEGORIES)[number];
+
+export const CreateScheduleEventSchema = z.object({
+  date: z.string().min(8),
+  title: z.string().trim().min(3, 'Enter event title').max(100),
+  category: z.enum(SCHEDULE_CATEGORIES),
+  partyOrGodam: z.string().trim().min(2).max(80),
+  amount: z.number().nonnegative().max(1000000000),
+});
+
+export interface ScheduleEvent {
+  id: string;
+  date: string;
+  title: string;
+  category: ScheduleCategory;
+  partyOrGodam: string;
+  amount: number;
+  status: 'open' | 'done';
+  refId?: string;
+  reminderCount: number;
+}

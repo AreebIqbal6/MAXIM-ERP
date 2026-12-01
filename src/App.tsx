@@ -14,6 +14,12 @@ import { AppModals, ModalType } from './components/AppModals';
 const DashboardView = lazy(() =>
   import('./views/DashboardView').then((m) => ({ default: m.DashboardView }))
 );
+const ApprovalsView = lazy(() =>
+  import('./views/ApprovalsView').then((m) => ({ default: m.ApprovalsView }))
+);
+const CalendarView = lazy(() =>
+  import('./views/CalendarView').then((m) => ({ default: m.CalendarView }))
+);
 const InventoryView = lazy(() =>
   import('./views/InventoryView').then((m) => ({ default: m.InventoryView }))
 );
@@ -38,6 +44,8 @@ const NotFoundView = lazy(() =>
 
 const NAV_PATHS: Record<MainNavId, string> = {
   dashboard: '/',
+  approvals: '/approvals',
+  calendar: '/calendar',
   invoices: '/invoices',
   stock: '/stock',
   ledgers: '/ledgers',
@@ -53,7 +61,8 @@ function resolveNavFromPath(pathname: string): MainNavId | '404' {
 }
 
 export function App() {
-  const { products, customers, ledgerEntries, refreshSyncCount, runSyncFlush } = useErpStore();
+  const { products, customers, ledgerEntries, approvals, refreshSyncCount, runSyncFlush } =
+    useErpStore();
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const saved = localStorage.getItem('cadra_radiator_theme');
@@ -149,11 +158,27 @@ export function App() {
     [customers, ledgerEntries]
   );
 
+  const pendingApprovalsCount = useMemo(
+    () => approvals.filter((a) => a.status === 'pending').length,
+    [approvals]
+  );
+
+  const [invoiceInitialTab, setInvoiceInitialTab] = useState<'desk' | 'builder' | 'aging' | 'reminders'>('desk');
+  const [invoiceKeyCounter, setInvoiceKeyCounter] = useState(0);
+
+  const openInvoiceBuilder = useCallback(() => {
+    setInvoiceInitialTab('builder');
+    setInvoiceKeyCounter((c) => c + 1);
+    navigate('invoices');
+  }, [navigate]);
+
   const activeNav: MainNavId = routeState === '404' ? 'dashboard' : routeState;
 
   const headerMap: Record<MainNavId, { breadcrumbs: string[]; title: string }> = {
-    dashboard: { breadcrumbs: ['Maxim Thermal', 'Operations'], title: 'Dashboard' },
-    invoices: { breadcrumbs: ['Maxim Thermal', 'Billing', 'Invoices'], title: 'Invoices & Dispatch' },
+    dashboard: { breadcrumbs: ['Maxim Thermal', 'Overview'], title: 'Overview' },
+    approvals: { breadcrumbs: ['Maxim Thermal', 'Owner Sign-Off', 'Approvals'], title: 'Approvals' },
+    calendar: { breadcrumbs: ['Maxim Thermal', 'Schedule', 'Calendar'], title: 'Calendar' },
+    invoices: { breadcrumbs: ['Maxim Thermal', 'Billing', 'Invoice Desk'], title: 'Invoices' },
     stock: { breadcrumbs: ['Maxim Thermal', 'Inventory', 'Godams G1–G5'], title: 'Stock & Godams' },
     ledgers: { breadcrumbs: ['Maxim Thermal', 'Accounting', 'Ledgers'], title: 'Auto-Ledgers' },
     cash: { breadcrumbs: ['Maxim Thermal', 'Cash Drawer', 'Expenses'], title: 'Cash & Expenses' },
@@ -161,8 +186,12 @@ export function App() {
     setup: { breadcrumbs: ['Maxim Thermal', 'System', 'Opening Setup'], title: 'Opening Setup' },
   };
 
-  const mobileSecondaryItems: { id: MainNavId; label: string }[] = [
-    { id: 'dashboard', label: 'Dashboard' },
+  const showLegacyPageHeader = !['dashboard', 'approvals', 'calendar', 'invoices'].includes(activeNav);
+
+  const mobileSecondaryItems: { id: MainNavId; label: string; badge?: number }[] = [
+    { id: 'dashboard', label: 'Overview' },
+    { id: 'approvals', label: 'Approvals', badge: pendingApprovalsCount },
+    { id: 'calendar', label: 'Calendar' },
     { id: 'invoices', label: 'Invoices' },
     { id: 'stock', label: 'Godams' },
     { id: 'ledgers', label: 'Ledgers' },
@@ -177,29 +206,40 @@ export function App() {
 
       <TopNav
         activeNav={activeNav}
-        onSelectNav={(id) => navigate(id)}
-        onQuickInvoice={() => navigate('invoices')}
+        onSelectNav={(id) => {
+          if (id === 'invoices') {
+            setInvoiceInitialTab('desk');
+          }
+          navigate(id);
+        }}
+        onQuickInvoice={openInvoiceBuilder}
         lowStockCount={lowStockCount}
         openReceivablesCount={openReceivablesCount}
+        pendingApprovalsCount={pendingApprovalsCount}
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onOpenSearch={() => setModal('search')}
       />
 
-      {/* Secondary horizontal strip for quick access to Reporting & Setup on mobile */}
+      {/* Mobile & Tablet Horizontal Capsule Strip covering all 9 routes */}
       <div className="lg:hidden px-4 py-1.5 overflow-x-auto no-scrollbar flex items-center gap-1.5 no-print">
         {mobileSecondaryItems.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => navigate(m.id)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
               routeState === m.id
-                ? 'bg-[var(--bg-active-pill)] text-[var(--text-active-pill)]'
+                ? 'bg-[var(--brand-crimson)] text-white'
                 : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
             }`}
           >
-            {m.label}
+            <span>{m.label}</span>
+            {m.badge !== undefined && m.badge > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px] tabular-nums">
+                {m.badge}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -208,7 +248,7 @@ export function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onOpenSearch={() => setModal('search')}
-        onQuickInvoice={() => navigate('invoices')}
+        onQuickInvoice={openInvoiceBuilder}
         onOpenTransfer={() => setModal('transfer')}
         onOpenGodams={() => navigate('stock', 'godams')}
       />
@@ -225,20 +265,36 @@ export function App() {
             <NotFoundView onGoHome={() => navigate('dashboard')} />
           ) : (
             <>
-              <PageHeader
-                breadcrumbs={headerMap[activeNav].breadcrumbs}
-                title={headerMap[activeNav].title}
-                lowStockCount={lowStockCount}
-                totalUnits={totalUnits}
-              />
+              {showLegacyPageHeader && (
+                <PageHeader
+                  breadcrumbs={headerMap[activeNav].breadcrumbs}
+                  title={headerMap[activeNav].title}
+                  lowStockCount={lowStockCount}
+                  totalUnits={totalUnits}
+                />
+              )}
 
               {routeState === 'dashboard' && (
                 <DashboardView
                   onNavigate={(nav) => navigate(nav, nav === 'stock' ? 'godams' : 'stock')}
+                  onQuickInvoice={openInvoiceBuilder}
                   onOpenTransfer={() => setModal('transfer')}
                 />
               )}
-              {routeState === 'invoices' && <InvoiceView onShowToast={showToast} />}
+              {routeState === 'approvals' && <ApprovalsView onShowToast={showToast} />}
+              {routeState === 'calendar' && (
+                <CalendarView
+                  onNavigate={(nav) => navigate(nav)}
+                  onShowToast={showToast}
+                />
+              )}
+              {routeState === 'invoices' && (
+                <InvoiceView
+                  key={invoiceKeyCounter}
+                  initialTab={invoiceInitialTab}
+                  onShowToast={showToast}
+                />
+              )}
               {routeState === 'stock' && (
                 <InventoryView
                   key={stockInitialTab}
@@ -256,7 +312,11 @@ export function App() {
         </Suspense>
       </main>
 
-      <MobileBottomNav activeNav={activeNav} onSelectNav={(nav) => navigate(nav)} />
+      <MobileBottomNav
+        activeNav={activeNav}
+        pendingApprovalsCount={pendingApprovalsCount}
+        onSelectNav={(nav) => navigate(nav)}
+      />
       <VersionGate />
 
       <AppModals

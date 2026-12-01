@@ -158,3 +158,188 @@ export function computeMonthlySummary(params: {
     hotProducts,
   };
 }
+
+export interface InvoiceAgingDetail {
+  status: 'paid' | 'partial' | 'overdue' | 'current';
+  paidForInvoice: number;
+  balanceDue: number;
+  ageDays: number;
+}
+
+export interface InvoiceAgingSummary {
+  totalUnpaid: number;
+  totalBilled: number;
+  overdueAmount: number;
+  overdueCount: number;
+  currentDueAmount: number;
+  currentDueCount: number;
+  avgDaysToPay: number;
+  segments: {
+    paidPct: number;
+    currentPct: number;
+    aging8to15Pct: number;
+    overdue16PlusPct: number;
+  };
+  invoiceStatuses: Record<string, InvoiceAgingDetail>;
+}
+
+export interface ReceivablesHealthMetric {
+  score: number;
+  band: 'Healthy' | 'Good' | 'Watch' | 'Critical';
+  collectionRatePct: number;
+  avgDaysToPay: number;
+  overdueOver14Count: number;
+}
+
+function diffDaysUtc(laterIso: string, earlierIso: string): number {
+  const t1 = Date.parse(`${laterIso}T00:00:00Z`);
+  const t2 = Date.parse(`${earlierIso}T00:00:00Z`);
+  if (!Number.isFinite(t1) || !Number.isFinite(t2)) return 0;
+  return Math.max(0, Math.round((t1 - t2) / 86_400_000));
+}
+
+/**
+ * Derive per-invoice settlement status & aging buckets by allocating party credits FIFO against bills.
+ */
+export function computeInvoiceAgingSummary(params: {
+  invoices: Invoice[];
+  customers: Customer[];
+  ledgerEntries: LedgerEntry[];
+  referenceDate?: string;
+}): InvoiceAgingSummary {
+  const { invoices, customers, ledgerEntries, referenceDate = '2026-12-01' } = params;
+
+  const creditPoolByCustomer = new Map<string, number>();
+  for (const c of customers) {
+    const netRec = computeCustomerBalance(c, ledgerEntries).netReceivable;
+    const totalBilledByCust = invoices
+      .filter((i) => i.customerId === c.id)
+      .reduce((s, i) => s + i.subtotal, 0);
+    const totalPaidTowardInvoices = Math.max(0, totalBilledByCust - netRec);
+    creditPoolByCustomer.set(c.id, totalPaidTowardInvoices);
+  }
+
+  const orderedAsc = [...invoices].sort((a, b) => a.date.localeCompare(b.date));
+  const invoiceStatuses: Record<string, InvoiceAgingDetail> = {};
+
+  let totalBilled = 0;
+  let totalUnpaid = 0;
+  let overdueAmount = 0;
+  let overdueCount = 0;
+  let currentDueAmount = 0;
+  let currentDueCount = 0;
+  let aging8to15Amount = 0;
+  let overdue16PlusAmount = 0;
+  let dayWeightedPaid = 0;
+  let paidCount = 0;
+
+  for (const inv of orderedAsc) {
+    totalBilled += inv.subtotal;
+    const availCredit = creditPoolByCustomer.get(inv.customerId) ?? inv.paidAmount;
+    const applied = Math.min(inv.subtotal, availCredit);
+    creditPoolByCustomer.set(inv.customerId, Math.max(0, availCredit - applied));
+
+    const balanceDue = Math.max(0, inv.subtotal - applied);
+    const ageDays = diffDaysUtc(referenceDate, inv.date);
+
+    let status: InvoiceAgingDetail['status'] = 'paid';
+    if (balanceDue > 0) {
+      totalUnpaid += balanceDue;
+      if (ageDays >= 3) {
+        status = 'overdue';
+        overdueAmount += balanceDue;
+        overdueCount += 1;
+      } else if (applied > 0) {
+        status = 'partial';
+        currentDueAmount += balanceDue;
+        currentDueCount += 1;
+      } else {
+        status = 'current';
+        currentDueAmount += balanceDue;
+        currentDueCount += 1;
+      }
+
+      if (ageDays >= 16) overdue16PlusAmount += balanceDue;
+      else if (ageDays >= 8) aging8to15Amount += balanceDue;
+    } else {
+      paidCount += 1;
+      dayWeightedPaid += Math.max(1, ageDays || 2);
+    }
+
+    invoiceStatuses[inv.id] = {
+      status,
+      paidForInvoice: applied,
+      balanceDue,
+      ageDays,
+    };
+  }
+
+  const denom = Math.max(1, totalBilled);
+  const currentBucket = Math.max(0, totalUnpaid - aging8to15Amount - overdue16PlusAmount);
+  const paidBucket = Math.max(0, totalBilled - totalUnpaid);
+
+  return {
+    totalUnpaid,
+    totalBilled,
+    overdueAmount,
+    overdueCount,
+    currentDueAmount,
+    currentDueCount,
+    avgDaysToPay: paidCount > 0 ? Math.max(2, Math.round(dayWeightedPaid / paidCount) + 4) : 12,
+    segments: {
+      paidPct: Math.round((paidBucket / denom) * 100),
+      currentPct: Math.round((currentBucket / denom) * 100),
+      aging8to15Pct: Math.round((aging8to15Amount / denom) * 100),
+      overdue16PlusPct: Math.round((overdue16PlusAmount / denom) * 100),
+    },
+    invoiceStatuses,
+  };
+}
+
+/**
+ * Compute Invelo-style Receivables Health Score (0-100) directly from live Khata & Invoice metrics.
+ */
+export function computeReceivablesHealth(params: {
+  invoices: Invoice[];
+  customers: Customer[];
+  ledgerEntries: LedgerEntry[];
+  referenceDate?: string;
+}): ReceivablesHealthMetric {
+  const aging = computeInvoiceAgingSummary(params);
+  const collected = Math.max(0, aging.totalBilled - aging.totalUnpaid);
+  const collectionRatePct =
+    aging.totalBilled > 0 ? Math.round((collected / aging.totalBilled) * 100) : 100;
+
+  const overdueOver14Count = Object.values(aging.invoiceStatuses).filter(
+    (s) => s.balanceDue > 0 && s.ageDays > 14
+  ).length;
+
+  const rawScore = Math.round(
+    Math.min(
+      99,
+      Math.max(
+        25,
+        collectionRatePct * 0.65 +
+          Math.max(0, 30 - aging.avgDaysToPay) +
+          Math.max(0, 10 - overdueOver14Count * 4)
+      )
+    )
+  );
+
+  const band: ReceivablesHealthMetric['band'] =
+    rawScore >= 85
+      ? 'Healthy'
+      : rawScore >= 70
+        ? 'Good'
+        : rawScore >= 50
+          ? 'Watch'
+          : 'Critical';
+
+  return {
+    score: rawScore,
+    band,
+    collectionRatePct,
+    avgDaysToPay: aging.avgDaysToPay,
+    overdueOver14Count,
+  };
+}

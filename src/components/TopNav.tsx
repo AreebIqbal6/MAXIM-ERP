@@ -1,17 +1,27 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { PillElement, slidePill } from '../ui';
 import {
   Bell,
+  BookOpen,
+  CalendarBlank,
+  ChartLineUp,
+  CheckCircle,
+  CheckSquare,
+  Coins,
+  FileText,
+  House,
   MagnifyingGlass,
   Moon,
+  Package,
   Plus,
   Sun,
   Warning,
-  CheckCircle,
 } from '@phosphor-icons/react';
-import { SlidingTabItem, SlidingTabs } from './SlidingTabs';
 
 export type MainNavId =
   | 'dashboard'
+  | 'approvals'
+  | 'calendar'
   | 'invoices'
   | 'stock'
   | 'ledgers'
@@ -25,6 +35,7 @@ interface TopNavProps {
   onQuickInvoice: () => void;
   lowStockCount: number;
   openReceivablesCount: number;
+  pendingApprovalsCount: number;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenSearch: () => void;
@@ -36,29 +47,83 @@ export const TopNav: React.FC<TopNavProps> = ({
   onQuickInvoice,
   lowStockCount,
   openReceivablesCount,
+  pendingApprovalsCount,
   theme,
   onToggleTheme,
   onOpenSearch,
 }) => {
   const [notifOpen, setNotifOpen] = useState(false);
+  const navBoxRef = useRef<HTMLDivElement>(null);
+  const navPillRef = useRef<PillElement>(null);
+  const navBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const isFirstNavRender = useRef(true);
 
-  const navItems: SlidingTabItem<MainNavId>[] = [
-    { id: 'dashboard', label: 'Dashboard' },
-    { id: 'invoices', label: 'Invoices' },
-    { id: 'stock', label: 'Stock', badge: lowStockCount },
-    { id: 'ledgers', label: 'Ledgers', badge: openReceivablesCount },
-    { id: 'cash', label: 'Cash & Expenses' },
-    { id: 'reporting', label: 'Reporting' },
-    { id: 'setup', label: 'Setup' },
+  useLayoutEffect(() => {
+    const target = navBtnRefs.current[activeNav];
+    if (navPillRef.current && navBoxRef.current && target) {
+      slidePill(navPillRef.current, navBoxRef.current, target, !isFirstNavRender.current, 999);
+      isFirstNavRender.current = false;
+    }
+  }, [activeNav]);
+
+  const navItems: {
+    id: MainNavId;
+    label: string;
+    icon: (active: boolean) => React.ReactNode;
+    badge?: number;
+  }[] = [
+    {
+      id: 'dashboard',
+      label: 'Overview',
+      icon: (active) => <House size={16} weight={active ? 'fill' : 'regular'} />,
+    },
+    {
+      id: 'approvals',
+      label: 'Approvals',
+      icon: (active) => <CheckSquare size={16} weight={active ? 'fill' : 'regular'} />,
+      badge: pendingApprovalsCount,
+    },
+    {
+      id: 'calendar',
+      label: 'Calendar',
+      icon: (active) => <CalendarBlank size={16} weight={active ? 'fill' : 'regular'} />,
+    },
+    {
+      id: 'invoices',
+      label: 'Invoices',
+      icon: (active) => <FileText size={16} weight={active ? 'fill' : 'regular'} />,
+    },
+    {
+      id: 'stock',
+      label: 'Godams',
+      icon: (active) => <Package size={16} weight={active ? 'fill' : 'regular'} />,
+      badge: lowStockCount,
+    },
+    {
+      id: 'ledgers',
+      label: 'Ledgers',
+      icon: (active) => <BookOpen size={16} weight={active ? 'fill' : 'regular'} />,
+      badge: openReceivablesCount,
+    },
+    {
+      id: 'cash',
+      label: 'Cash',
+      icon: (active) => <Coins size={16} weight={active ? 'fill' : 'regular'} />,
+    },
+    {
+      id: 'reporting',
+      label: 'Reports',
+      icon: (active) => <ChartLineUp size={16} weight={active ? 'fill' : 'regular'} />,
+    },
   ];
 
   return (
-    <header className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 pt-3.5 pb-2 flex items-center justify-between gap-3">
+    <header className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 pt-3.5 pb-2.5 flex items-center justify-between gap-3">
       <button
         type="button"
         onClick={() => onSelectNav('dashboard')}
         className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
-        aria-label="Maxim Thermal Engineering Dashboard"
+        aria-label="Maxim Thermal Engineering Overview"
       >
         <img
           src={theme === 'dark' ? '/brand/maxim-logo-dark.png' : '/brand/maxim-logo-cutout.png'}
@@ -69,13 +134,55 @@ export const TopNav: React.FC<TopNavProps> = ({
         />
       </button>
 
-      <nav aria-label="Primary navigation" className="hidden lg:flex justify-center min-w-0">
-        <SlidingTabs
-          items={navItems}
-          activeId={activeNav}
-          onChange={onSelectNav}
-          variant="top-nav"
-        />
+      {/* Invelo-inspired Dark Floating Capsule Bar with Sliding Crimson Active Pill */}
+      <nav aria-label="Primary navigation" className="hidden lg:block">
+        <div
+          ref={navBoxRef}
+          className="relative flex items-center gap-1 p-1.5 rounded-full bg-[var(--brand-navy)] dark:bg-[#191d27] border border-white/10 shadow-[var(--shadow-pill)]"
+        >
+          <div
+            ref={navPillRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full bg-[var(--brand-crimson)]"
+            style={{ clipPath: 'inset(0 100% 0 0 round 999px)' }}
+          />
+          {navItems.map((item) => {
+            const isActive = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  navBtnRefs.current[item.id] = el;
+                }}
+                type="button"
+                onClick={() => onSelectNav(item.id)}
+                title={item.label}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative z-10 h-8 rounded-full flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${
+                  isActive
+                    ? 'px-3.5 text-white'
+                    : 'px-2.5 text-slate-300 hover:text-white'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  {item.icon(isActive)}
+                  {isActive && <span>{item.label}</span>}
+                </span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span
+                    className={`min-w-[16px] h-[16px] px-1 rounded-full text-[9.5px] font-bold flex items-center justify-center tabular-nums leading-none ${
+                      isActive
+                        ? 'bg-white/25 text-white'
+                        : 'bg-[var(--brand-crimson)] text-white'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       <div className="flex items-center gap-2 shrink-0 relative">
@@ -113,7 +220,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           className="relative w-9 h-9 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer btn-press"
         >
           <Bell size={17} />
-          {(lowStockCount > 0 || openReceivablesCount > 0) && (
+          {(lowStockCount > 0 || openReceivablesCount > 0 || pendingApprovalsCount > 0) && (
             <span className="absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full bg-[var(--brand-crimson)]" />
           )}
         </button>
@@ -133,6 +240,24 @@ export const TopNav: React.FC<TopNavProps> = ({
               </button>
             </div>
             <div className="space-y-2 text-[12px]">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectNav('approvals');
+                  setNotifOpen(false);
+                }}
+                className="w-full text-left flex items-start gap-2.5 p-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
+              >
+                <CheckSquare size={15} weight="fill" className="text-[var(--accent-blue)] mt-0.5 shrink-0" />
+                <div>
+                  <div className="font-medium text-[var(--text-primary)]">
+                    {pendingApprovalsCount} pending owner approvals
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    Review discounts, bilty vouchers &amp; stock write-offs
+                  </div>
+                </div>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -178,7 +303,11 @@ export const TopNav: React.FC<TopNavProps> = ({
           onClick={() => onSelectNav('setup')}
           title="Operator Role, Backup & System Setup"
           aria-label="Operator Role & System Setup"
-          className="w-9 h-9 rounded-full bg-[var(--brand-navy)] text-white border border-[var(--border-subtle)] flex items-center justify-center text-[11.5px] font-bold cursor-pointer btn-press"
+          className={`w-9 h-9 rounded-full border flex items-center justify-center text-[11.5px] font-bold cursor-pointer btn-press ${
+            activeNav === 'setup'
+              ? 'bg-[var(--brand-crimson)] text-white border-[var(--brand-crimson)]'
+              : 'bg-[var(--brand-navy)] text-white border-[var(--border-subtle)]'
+          }`}
         >
           MT
         </button>

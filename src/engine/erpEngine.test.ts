@@ -13,8 +13,10 @@ import {
 } from './ledger';
 import {
   computeCustomerProfitAnalysis,
+  computeInvoiceAgingSummary,
   computeMonthlySummary,
   computeProductForecasting,
+  computeReceivablesHealth,
 } from './analytics';
 import {
   Customer,
@@ -395,5 +397,73 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     expect(compareVersions('1.0.0', '1.0.1')).toBe(-1);
     expect(isVersionOutdated('1.0.0', '1.1.0')).toBe(true);
     expect(isVersionOutdated('1.1.0', '1.1.0')).toBe(false);
+  });
+
+  it('computes Invelo Receivables Health & Aging summary accurately from live khata state', () => {
+    const customers: Customer[] = [
+      { id: 'c-naeem', name: 'Naeem Quetta', city: 'Quetta', isWalking: false, openingReceivable: 0 },
+    ];
+    const ledgerEntries: LedgerEntry[] = [
+      {
+        id: 'l-b1',
+        date: '2026-11-28',
+        partyId: 'c-naeem',
+        partyName: 'Naeem Quetta',
+        partyType: 'Customer',
+        entryType: 'Bill',
+        method: 'Ledger',
+        debit: 500000,
+        credit: 0,
+        note: 'INV-1',
+      },
+      {
+        id: 'l-p1',
+        date: '2026-11-29',
+        partyId: 'c-naeem',
+        partyName: 'Naeem Quetta',
+        partyType: 'Customer',
+        entryType: 'Payment',
+        method: 'Cash',
+        debit: 0,
+        credit: 250000,
+        note: 'Partial settlement',
+      },
+    ];
+
+    const aging = computeInvoiceAgingSummary({
+      invoices,
+      customers,
+      ledgerEntries,
+      referenceDate: '2026-12-01',
+    });
+    expect(aging.totalUnpaid).toBe(250000);
+    expect(aging.overdueCount).toBe(1);
+    expect(aging.invoiceStatuses['INV-1'].status).toBe('overdue');
+
+    const health = computeReceivablesHealth({
+      invoices,
+      customers,
+      ledgerEntries,
+      referenceDate: '2026-12-01',
+    });
+    expect(health.collectionRatePct).toBe(50);
+    expect(health.score).toBeGreaterThanOrEqual(25);
+    expect(health.score).toBeLessThanOrEqual(99);
+  });
+
+  it('executes and cleanly rolls back owner approvals (decideApproval + undoApprovalDecision)', () => {
+    const store = useErpStore.getState();
+    store.resetDemoData();
+    const initialExpensesCount = useErpStore.getState().expenses.length;
+
+    const approveRes = store.decideApproval('apr-2', 'approved');
+    expect(approveRes.ok).toBe(true);
+    expect(useErpStore.getState().expenses.length).toBe(initialExpensesCount + 1);
+    expect(useErpStore.getState().approvals.find((a) => a.id === 'apr-2')?.status).toBe('approved');
+
+    const undoRes = useErpStore.getState().undoApprovalDecision('apr-2');
+    expect(undoRes.ok).toBe(true);
+    expect(useErpStore.getState().expenses.length).toBe(initialExpensesCount);
+    expect(useErpStore.getState().approvals.find((a) => a.id === 'apr-2')?.status).toBe('pending');
   });
 });

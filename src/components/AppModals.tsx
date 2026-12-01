@@ -37,7 +37,9 @@ export const AppModals: React.FC<AppModalsProps> = ({
   if (!modal) return null;
 
   const quickLinks: { label: string; sub: string; nav: MainNavId }[] = [
-    { label: 'New Invoice · Walking & Party Billing', sub: 'Multi-godam fallback & dual pc/kg units', nav: 'invoices' },
+    { label: 'Invoice Desk · Walking & Party Billing', sub: 'Multi-godam fallback, lifecycle stepper & PDF/Thermal', nav: 'invoices' },
+    { label: 'Owner Approvals Queue', sub: 'Sign off discounts, bilty vouchers, transfers & write-offs', nav: 'approvals' },
+    { label: 'Plant Calendar & Due Schedule', sub: 'Invoices due, G1–G5 inbound ETAs & FBR tax dates', nav: 'calendar' },
     { label: 'Godams G1–G5 & Stock Valuation', sub: 'Weighted avg cost, search & filter', nav: 'stock' },
     { label: 'Auto-Ledgers & Daily Receivable', sub: 'Naeem Quetta, Cash, Bank, Advance', nav: 'ledgers' },
     { label: 'Cash Drawer & Expense Sheet', sub: 'Live drawer balance & Shift Z-Report', nav: 'cash' },

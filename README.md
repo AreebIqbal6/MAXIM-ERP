@@ -1,46 +1,96 @@
-# Maxim Thermal Engineering — Radiator Factory ERP
+<p align="center">
+  <img src="public/brand/maxim-logo-cutout.png" alt="Maxim Thermal Engineering" width="280" />
+</p>
 
-Production-hardened **Manufacturing & Wholesale Distribution ERP** built for **Maxim Thermal Engineering** (**Phone & PC PWA**), combining an airy Cadra workspace layout with Maxim's industrial palette (`#c62828` crimson, `#0f2a4d` navy, `#f3f4f6` steel canvas).
+<h1 align="center">Maxim Thermal Engineering — Radiator Factory ERP</h1>
 
-## Core Modules
+<p align="center">
+  <strong>Production-hardened Manufacturing &amp; Wholesale Distribution ERP (Phone &amp; PC PWA)</strong><br />
+  Fusing the <strong>Invelo</strong> operational workspace UX with <strong>Maxim Thermal Engineering's</strong> industrial radiator, tank, hose-pipe &amp; heat-exchanger operations across Godams <code>G1–G5</code>.
+</p>
 
-- **Multi-Godam Inventory (`G1–G5`) & Bin Matrices:** Track live bay utilization (`Used`, `Free`, `Inbound` shipments with 1-click receive), inter-godam transfers, per-SKU 5-dot heatstrips, `+ New SKU` intake across 6 divisions (*Radiator, Tank, Hose Pipe, Heat Exchanger, Oil Cooler, Condenser Coil*), and filters by **Brand**, **Category**, **Size**, and **Godam**.
-- **Moving Weighted Average Costing:** Batch intake recalculates weighted average cost atomically and snapshots cost basis per invoice line.
-- **Dual-Unit (`per pc` / `per kg`) Invoicing & DMS-Grade A4/Thermal Receipts:** Supports **Walking Customer** and **Named Party** accounts with multi-godam fallback split, paginated A4 + 80mm Thermal receipts featuring QR verification, vector barcodes, **Amount in Words**, Khata balances, 1-click **PDF**, **SQL/JSON Backup**, and **WhatsApp** dispatch.
-- **Auto-Ledgers & Payables:** Invoices, Cash/Bank installments, Advances, and Supplier Settlements automatically update Receivable/Payable balances and Daily Collections, paired with 10-dot settlement cadence strips.
-- **Cash Drawer, Shift Z-Report & Expense Sheet:** Live Cash Drawer & Bank reconciliation with physical cash count variance logging.
-- **Analytics, Activity Heatmaps & Forecasting:** 9-Week Dispatch Activity Dot Matrix, Customer-Wise Profit Analysis, Product Sales Forecasting (Daily / Monthly / Custom), and lazy-loaded **Excel (`.xlsx`)** + **CSV** exports.
-- **Auto-Backup Vault & Offline Cloud Sync:** Persists in **IndexedDB** (`idb-keyval`), records rolling backup snapshots on every transaction, supports direct desktop folder auto-saving (`showDirectoryPicker`), and auto-flushes offline queues on reconnect.
+<p align="center">
+  <a href="https://radiatorfactoryerp.vercel.app/"><img src="https://img.shields.io/badge/Live_App-Vercel_Production-0d7a4e?style=for-the-badge" alt="Live Production" /></a>
+  <img src="https://img.shields.io/badge/Version-v1.0.0-c62828?style=for-the-badge" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/Stack-React_19_+_TypeScript-0f2a4d?style=for-the-badge" alt="React 19 TypeScript" />
+  <img src="https://img.shields.io/badge/Offline-IndexedDB_+_PWA-1e4f8a?style=for-the-badge" alt="IndexedDB PWA" />
+</p>
 
-## File Structure
+---
+
+## 1. How the Invelo UI Blueprint Fits Maxim Thermal Engineering's Scope
+
+Every interaction pattern shown in the **Invelo** UI concept (Overview + Receivables Health Gauge, Approvals Queue, Interactive Schedule Calendar, and Master-Detail Invoice Desk) has been adapted 1-to-1 to **Maxim Thermal Engineering's** real factory workflows — replacing generic agency mock names with Pakistani industrial clients, 5-Godam (`G1–G5`) stock matrices, dual-unit (`pc`/`kg`) radiator billing, and automatic khata ledgers:
+
+| Invelo UI Module | Maxim Factory ERP Equivalent | Live Business Impact |
+| :--- | :--- | :--- |
+| **Expanding Top Capsule Nav** | Centered **Navy (`#0f2a4d`) Capsule Pill** with spring-animated **Crimson (`#c62828`)** active expansion & live badges (`Approvals`, `Godams`, `Ledgers`) | Single-click navigation across 8 workspace views + mobile thumb dock & horizontal pill strip |
+| **Overview (`/`): Health & Next Up** | Live **Receivables Health Semicircular Gauge** (collection rate, days to clear khata, overdue &gt; 14d), **Next Up** factory checklist, **2×2 Bento KPIs**, top dealer bars, and **G1–G5 Warehouse Strip** | Surface bottlenecks immediately: jump straight from alerts to `Approvals`, `Calendar`, `Ledgers`, or `Godams` |
+| **Approvals (`/approvals`)** | Owner sign-off workflow for **Khata Discounts (`DSC-*`)**, **Freight & Petty Expenses (`EXP-*`)**, **Godam Write-Offs (`WRF-*`)**, and **Stock Transfers (`TRF-*`)** | Approving atomically updates Cash Expenses, Godam stock (`G1–G5`), or Customer Ledgers — with instant Sonner **Undo** |
+| **Calendar (`/calendar`)** | Interactive Month & Agenda schedule aggregating **Khata Due Dates**, **Inbound Container ETAs (`G1–G5`)**, **Payables**, and **FBR Tax / Cycle Counts** | Receive arriving containers directly into warehouse inventory or dispatch 1-click **WhatsApp** payment reminders |
+| **Invoice Desk (`/invoices`)** | **Total Unpaid** 4-segment bar + Searchable Invoice Queue + Right-side Live Detail Sheet with **5-Step Lifecycle Stepper** (`Created → Dispatched → Delivered → Due → Paid`), **New Invoice Builder (`pc`/`kg` + G1–G5 auto-split)**, **Aging (AR)**, and **Reminders** | Record cash/bank installments inline, print/download **A4** or **80mm Thermal** receipts with QR + barcodes + Amount in Words |
+| **Stock & 5 Godams (`/stock`)** | Interactive bay bin grids (`Used`, `Free`, `Inbound`) across `G1`–`G5`, 5-dot SKU heatstrips, Moving Weighted Average Costing, and `+ New SKU` intake | Prevents stockouts via automatic sequential multi-godam fallback during billing |
+
+---
+
+## 2. How It Is Engineered & Implemented
+
+```mermaid
+flowchart LR
+    UI["Invelo x Maxim UI<br/>(React 19 + Tailwind v4 + Framer Motion)"] --> Store["Zustand Store + Zod Schemas<br/>(src/store/useErpStore.ts)"]
+    Store --> Engines["Pure Domain Engines<br/>(costing · inventory · ledger · analytics)"]
+    Store --> IDB["IndexedDB Persistence & Auto-Backup Vault<br/>(idb-keyval + showDirectoryPicker)"]
+    Store --> Sync["Offline Outbox Queue<br/>(src/utils/safeSync.ts)"]
+    Sync --> PG["Supabase PostgreSQL + RLS + ACID RPCs<br/>(supabase/migrations/)"]
+    Store --> Docs["Exports & Print<br/>(jsPDF A4 / 80mm Thermal · ExcelJS · WhatsApp)"]
+```
+
+- **Pure Tested Business Logic (`src/engine/`):** Weighted average costing, multi-godam fulfillment planning, khata customer balance calculation, aging buckets, and receivables health scoring live in pure TypeScript modules covered by Vitest unit tests.
+- **Zero-Data-Loss Local Vault & Sync (`src/utils/autoBackup.ts`, `src/utils/safeSync.ts`):** Every invoice, approval, intake, or payment automatically writes a rolling JSON snapshot to IndexedDB, supports desktop folder auto-saving via File System Access (`showDirectoryPicker`), and queues cloud mutations for automatic background flushing when connectivity resumes.
+- **Enterprise Print & Dispatch (`src/components/ReceiptModal.tsx`):** Dual **A4 (multi-page paginated)** and **80mm Thermal** receipt modes featuring vector Code-128 style barcodes, `QRCodeSVG` verification codes, `number-to-words` PKR spelling, net khata balance due, SQL row backup, PDF export, and WhatsApp links.
+- **Hardened Security & Version Enforcement (`vercel.json`, `VersionGate.tsx`, `scripts/bump.cjs`):** Enforces strict CSP, HSTS, `X-Frame-Options: DENY`, Supabase Postgres Row-Level Security + `FOR UPDATE` ACID RPCs, and automatic client version checking against `/version.json`.
+
+---
+
+## Project Structure
 
 ```text
 RADIATOR-FACTORY-ERP/
-├── AGENTS.md                           # Mandatory AI Agent & Collaborator operating contract
+├── AGENTS.md                           # Mandatory AI Agent & Collaborator operating rules
 ├── CONTRIBUTING.md                     # Setup, verify & release guide
-├── design.md                           # Cadra shell x Maxim Thermal design tokens & specs
+├── design.md                           # Cadra / Invelo x Maxim Thermal design tokens & specs
 ├── scripts/bump.cjs                    # Synced version bumper (package.json, version.json, CHANGELOG.md)
-├── .github/workflows/ci-security.yml   # Security audit, tag alignment, ESLint, tsc, Vitest, Build
+├── .github/workflows/ci-security.yml   # Security audit, tag check, ESLint, tsc, Vitest, Build
 ├── supabase/
 │   ├── migrations/001_schema.sql       # PostgreSQL schema with strict RLS
-│   ├── migrations/002_rpc_and_rbac.sql # user_roles RBAC, immutable ledger trigger, ACID RPCs
-│   └── tests/rls_security.test.sql     # pgTAP RLS assertions
+│   ├── migrations/002_rpc_and_rbac.sql # user_roles RBAC, immutable ledger trigger & ACID RPCs
+│   └── tests/rls_security.test.sql     # pgTAP RLS security tests
 ├── src/
-│   ├── engine/                         # Pure costing, G1-G5 inventory, ledger & analytics + Vitest suite
-│   ├── schemas/                        # Zod validation schemas
-│   ├── lib/supabase.ts                 # Optional Supabase client bridge
-│   ├── store/useErpStore.ts            # IndexedDB-persisted Zustand store + rolling backup triggers
+│   ├── engine/                         # Pure costing, G1-G5 inventory, ledger, analytics & Vitest suite
+│   ├── schemas/                        # Zod validation schemas & domain models
+│   ├── store/useErpStore.ts            # IndexedDB-persisted Zustand store + approval/calendar/backup state
 │   ├── utils/                          # autoBackup, safeSync, versionEnforcer, idbStorage, whatsapp, exportPdf, exportExcel, currency
-│   ├── components/                     # SlidingTabs, TopNav, FloatingDock, MobileBottomNav, ReceiptModal, ActivityDotMatrix, Charts, VersionGate
-│   └── views/                          # Dashboard, Inventory, Godams, Invoices, Ledgers, CashExpense, Reporting, SetupOpening, NotFound
-└── vercel.json                         # Strict CSP, HSTS, X-Frame-Options, SW no-cache headers
+│   ├── components/                     # TopNav (Invelo Capsule), FloatingDock, MobileBottomNav, ReceiptModal, ActivityDotMatrix, Charts, VersionGate
+│   └── views/                          # Dashboard, Approvals, Calendar, Invoices (Desk+Builder), Inventory, Godams, Ledgers, CashExpense, Reporting, SetupOpening
+└── vercel.json                         # Security headers & PWA service-worker cache policy
 ```
 
-## Quick Start & Verification
+---
+
+## Quick Start & Quality Gates
 
 ```bash
-npm ci           # Install exact locked dependencies
-npm run dev      # Start local dev server
-npm run verify   # Run ESLint (0 warnings), Vitest, strict tsc --noEmit, and Vite PWA build
-npm run bump     # Bump patch version cleanly across package.json, version.json, and CHANGELOG.md
+# 1. Install exact locked dependencies
+npm ci
+
+# 2. Run local development server
+npm run dev
+
+# 3. Run full mandatory verification suite (ESLint 0 warnings + Vitest + tsc --noEmit + Vite PWA build)
+npm run verify
+
+# 4. Bump synchronized version (package.json, public/version.json, CHANGELOG.md)
+npm run bump
 ```
+
+Live Production Deployment: **[https://radiatorfactoryerp.vercel.app/](https://radiatorfactoryerp.vercel.app/)**

@@ -2,8 +2,11 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { zustandIdbStorage } from '../utils/idbStorage';
 import {
+  ApprovalItem,
+  CreateApprovalSchema,
   CreateInvoiceSchema,
   CreateProductSchema,
+  CreateScheduleEventSchema,
   Customer,
   ExpenseEntrySchema,
   ExpenseRecord,
@@ -17,6 +20,7 @@ import {
   OperatorRole,
   PaymentEntrySchema,
   Product,
+  ScheduleEvent,
   ShiftClosing,
   ShiftClosingSchema,
   StockIntakeSchema,
@@ -25,12 +29,14 @@ import {
   TransferStockSchema,
 } from '../schemas/erpSchemas';
 import {
+  INITIAL_APPROVALS,
   INITIAL_CUSTOMERS,
   INITIAL_EXPENSES,
   INITIAL_INBOUND_ORDERS,
   INITIAL_INVOICES,
   INITIAL_LEDGER_ENTRIES,
   INITIAL_PRODUCTS,
+  INITIAL_SCHEDULE_EVENTS,
   INITIAL_SHIFTS,
   INITIAL_SUPPLIERS,
 } from '../data/seedData';
@@ -53,6 +59,8 @@ interface ErpState {
   invoices: Invoice[];
   ledgerEntries: LedgerEntry[];
   expenses: ExpenseRecord[];
+  approvals: ApprovalItem[];
+  scheduleEvents: ScheduleEvent[];
   openingCash: number;
   openingBank: number;
   openingPayable: number;
@@ -153,6 +161,32 @@ interface ErpState {
   }) => ActionResult;
 
   addCustomer: (name: string, city: string, openingReceivable: number, phone?: string) => ActionResult;
+  createApprovalRequest: (input: {
+    type: ApprovalItem['type'];
+    title: string;
+    numericAmount: number;
+    amountLabel: string;
+    targetPartyOrGodam: string;
+    reason: string;
+    requestedBy: string;
+    requesterRole: string;
+    productId?: string;
+    godam?: GodamId;
+    toGodam?: GodamId;
+    qty?: number;
+    expenseCategory?: ExpenseRecord['category'];
+  }) => ActionResult;
+  decideApproval: (id: string, decision: 'approved' | 'rejected') => ActionResult;
+  undoApprovalDecision: (id: string) => ActionResult;
+  addScheduleEvent: (input: {
+    date: string;
+    title: string;
+    category: ScheduleEvent['category'];
+    partyOrGodam: string;
+    amount: number;
+  }) => ActionResult;
+  toggleScheduleEventDone: (id: string) => void;
+  bumpCalendarReminder: (id: string) => void;
   resetDemoData: () => void;
 }
 
@@ -167,6 +201,8 @@ export const useErpStore = create<ErpState>()(
       invoices: INITIAL_INVOICES,
       ledgerEntries: INITIAL_LEDGER_ENTRIES,
       expenses: INITIAL_EXPENSES,
+      approvals: INITIAL_APPROVALS,
+      scheduleEvents: INITIAL_SCHEDULE_EVENTS,
       openingCash: 185000,
       openingBank: 420000,
       openingPayable: 115000,
@@ -645,6 +681,237 @@ export const useErpStore = create<ErpState>()(
         return { ok: true, message: `Added ledger customer ${cleanName}` };
       },
 
+      createApprovalRequest: (raw) => {
+        const parsed = CreateApprovalSchema.safeParse(raw);
+        if (!parsed.success) {
+          return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid approval request' };
+        }
+        const d = parsed.data;
+        const prefixMap: Record<ApprovalItem['type'], string> = {
+          Discount: 'DSC',
+          Expense: 'EXP',
+          'Write-off': 'WRF',
+          Transfer: 'TRF',
+        };
+        const count = get().approvals.length + 1;
+        const item: ApprovalItem = {
+          id: `apr-${Date.now()}`,
+          refCode: `${prefixMap[d.type]}-${210 + count}`,
+          type: d.type,
+          title: d.title,
+          numericAmount: d.numericAmount,
+          amountLabel: d.amountLabel,
+          targetPartyOrGodam: d.targetPartyOrGodam,
+          reason: d.reason,
+          requestedBy: d.requestedBy,
+          requesterRole: d.requesterRole,
+          requestedAtLabel: 'Just now',
+          createdDate: new Date().toISOString().slice(0, 10),
+          status: 'pending',
+          productId: d.productId,
+          godam: d.godam,
+          toGodam: d.toGodam,
+          qty: d.qty,
+          expenseCategory: d.expenseCategory,
+        };
+        set((s) => ({ approvals: [item, ...s.approvals] }));
+        return { ok: true, message: `Queued ${item.refCode} for owner sign-off` };
+      },
+
+      decideApproval: (id, decision) => {
+        const s = get();
+        const item = s.approvals.find((a) => a.id === id);
+        if (!item) return { ok: false, error: 'Approval item not found' };
+        if (item.status !== 'pending') {
+          return { ok: false, error: `${item.refCode} has already been ${item.status}` };
+        }
+
+        const today = new Date().toISOString().slice(0, 10);
+        let nextProducts = s.products;
+        let nextExpenses = s.expenses;
+        let nextLedger = s.ledgerEntries;
+
+        if (decision === 'approved') {
+          if (item.type === 'Expense') {
+            const exp: ExpenseRecord = {
+              id: `apr-exp-${item.id}`,
+              date: today,
+              title: item.title,
+              category: item.expenseCategory ?? 'Freight & Cartage',
+              amount: item.numericAmount,
+              method: 'Cash',
+            };
+            nextExpenses = [exp, ...s.expenses.filter((e) => e.id !== exp.id)];
+          } else if (item.type === 'Transfer' && item.productId && item.godam && item.toGodam && item.qty) {
+            const p = s.products.find((pr) => pr.id === item.productId);
+            const avail = p?.stockByGodam[item.godam] ?? 0;
+            if (!p || avail < item.qty) {
+              return {
+                ok: false,
+                error: `Cannot approve ${item.refCode}: ${item.godam} only has ${avail} pcs available.`,
+              };
+            }
+            nextProducts = s.products.map((pr) =>
+              pr.id === item.productId
+                ? {
+                    ...pr,
+                    stockByGodam: {
+                      ...pr.stockByGodam,
+                      [item.godam!]: avail - item.qty!,
+                      [item.toGodam!]: (pr.stockByGodam[item.toGodam!] || 0) + item.qty!,
+                    },
+                  }
+                : pr
+            );
+          } else if (item.type === 'Write-off' && item.productId && item.godam && item.qty) {
+            const p = s.products.find((pr) => pr.id === item.productId);
+            const avail = p?.stockByGodam[item.godam] ?? 0;
+            if (!p || avail < item.qty) {
+              return {
+                ok: false,
+                error: `Cannot write off ${item.qty} pcs from ${item.godam}: only ${avail} pcs on hand.`,
+              };
+            }
+            nextProducts = s.products.map((pr) =>
+              pr.id === item.productId
+                ? {
+                    ...pr,
+                    stockByGodam: {
+                      ...pr.stockByGodam,
+                      [item.godam!]: avail - item.qty!,
+                    },
+                  }
+                : pr
+            );
+          } else if (item.type === 'Discount') {
+            const cust = s.customers.find(
+              (c) => c.name.toLowerCase() === item.targetPartyOrGodam.toLowerCase()
+            );
+            if (cust && item.numericAmount > 0) {
+              const creditNote: LedgerEntry = {
+                id: `apr-lg-${item.id}`,
+                date: today,
+                partyId: cust.id,
+                partyName: cust.name,
+                partyType: cust.isWalking ? 'Walking' : 'Customer',
+                entryType: 'Payment',
+                method: 'Ledger',
+                debit: 0,
+                credit: item.numericAmount,
+                note: `Approved ${item.refCode}: ${item.title}`,
+              };
+              nextLedger = [creditNote, ...s.ledgerEntries.filter((l) => l.id !== creditNote.id)];
+            }
+          }
+        }
+
+        set({
+          products: nextProducts,
+          expenses: nextExpenses,
+          ledgerEntries: nextLedger,
+          approvals: s.approvals.map((a) =>
+            a.id === id ? { ...a, status: decision, decidedAt: today } : a
+          ),
+        });
+
+        const nextState = get();
+        void recordRollingSnapshot({
+          reason: `${decision.toUpperCase()} ${item.refCode}`,
+          invoiceCount: nextState.invoices.length,
+          ledgerCount: nextState.ledgerEntries.length,
+          productCount: nextState.products.length,
+          totalValuation: getStockValuation(nextState.products).totalAmount,
+        }).then((snap) => set({ lastBackupAt: snap.createdAt }));
+
+        return {
+          ok: true,
+          message:
+            decision === 'approved'
+              ? `Approved ${item.type.toLowerCase()} ${item.refCode} · ${item.amountLabel}`
+              : `Rejected ${item.type.toLowerCase()} ${item.refCode} · ${item.title}`,
+        };
+      },
+
+      undoApprovalDecision: (id) => {
+        const s = get();
+        const item = s.approvals.find((a) => a.id === id);
+        if (!item || item.status === 'pending') {
+          return { ok: false, error: 'Nothing to undo for this request' };
+        }
+
+        let nextProducts = s.products;
+        if (item.status === 'approved') {
+          if (item.type === 'Transfer' && item.productId && item.godam && item.toGodam && item.qty) {
+            nextProducts = s.products.map((pr) =>
+              pr.id === item.productId
+                ? {
+                    ...pr,
+                    stockByGodam: {
+                      ...pr.stockByGodam,
+                      [item.godam!]: (pr.stockByGodam[item.godam!] || 0) + item.qty!,
+                      [item.toGodam!]: Math.max(0, (pr.stockByGodam[item.toGodam!] || 0) - item.qty!),
+                    },
+                  }
+                : pr
+            );
+          } else if (item.type === 'Write-off' && item.productId && item.godam && item.qty) {
+            nextProducts = s.products.map((pr) =>
+              pr.id === item.productId
+                ? {
+                    ...pr,
+                    stockByGodam: {
+                      ...pr.stockByGodam,
+                      [item.godam!]: (pr.stockByGodam[item.godam!] || 0) + item.qty!,
+                    },
+                  }
+                : pr
+            );
+          }
+        }
+
+        set({
+          products: nextProducts,
+          expenses: s.expenses.filter((e) => e.id !== `apr-exp-${item.id}`),
+          ledgerEntries: s.ledgerEntries.filter((l) => l.id !== `apr-lg-${item.id}`),
+          approvals: s.approvals.map((a) =>
+            a.id === id ? { ...a, status: 'pending', decidedAt: undefined } : a
+          ),
+        });
+
+        return { ok: true, message: `Restored ${item.refCode} back to pending queue` };
+      },
+
+      addScheduleEvent: (raw) => {
+        const parsed = CreateScheduleEventSchema.safeParse(raw);
+        if (!parsed.success) {
+          return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid schedule event' };
+        }
+        const evt: ScheduleEvent = {
+          id: `evt-${Date.now()}`,
+          ...parsed.data,
+          status: 'open',
+          reminderCount: 0,
+        };
+        set((s) => ({ scheduleEvents: [evt, ...s.scheduleEvents] }));
+        return { ok: true, message: `Scheduled "${evt.title}" for ${evt.date}` };
+      },
+
+      toggleScheduleEventDone: (id) => {
+        set((s) => ({
+          scheduleEvents: s.scheduleEvents.map((e) =>
+            e.id === id ? { ...e, status: e.status === 'done' ? 'open' : 'done' } : e
+          ),
+        }));
+      },
+
+      bumpCalendarReminder: (id) => {
+        set((s) => ({
+          scheduleEvents: s.scheduleEvents.map((e) =>
+            e.id === id ? { ...e, reminderCount: e.reminderCount + 1 } : e
+          ),
+        }));
+      },
+
       resetDemoData: () => {
         set({
           products: INITIAL_PRODUCTS,
@@ -655,6 +922,8 @@ export const useErpStore = create<ErpState>()(
           invoices: INITIAL_INVOICES,
           ledgerEntries: INITIAL_LEDGER_ENTRIES,
           expenses: INITIAL_EXPENSES,
+          approvals: INITIAL_APPROVALS,
+          scheduleEvents: INITIAL_SCHEDULE_EVENTS,
           openingCash: 185000,
           openingBank: 420000,
           openingPayable: 115000,
