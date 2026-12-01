@@ -75,14 +75,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-4">
       {/* Row 1: Operations Hero + Cash Drawer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <section className="lg:col-span-8 cadra-card p-6 flex flex-col justify-between min-h-[212px]">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <section className="lg:col-span-8 cadra-card relative overflow-hidden p-5 sm:p-6 flex flex-col justify-between min-h-[212px]">
+          <img
+            src="/brand/maxim-map-texture.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute -right-10 -bottom-8 w-80 opacity-[0.06] object-contain"
+          />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="max-w-lg">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)] mb-1.5">
-                FACTORY OPERATIONS · GODAMS G1–G5
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--brand-crimson)] mb-1.5">
+                MAXIM THERMAL ENGINEERING · GODAMS G1–G5
               </div>
-              <h2 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] text-[var(--text-primary)] mb-2">
-                Radiator &amp; Cooling Control
+              <h2 className="maxim-bar text-[22px] sm:text-[26px] leading-[1.15] font-bold tracking-[-0.025em] text-[var(--text-primary)] mb-2">
+                Radiator, Tank &amp; Heat Exchanger Control
               </h2>
               <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] m-0">
                 <strong className="font-semibold text-[var(--text-primary)]">
@@ -96,18 +102,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('ledgers')}
-                  className="font-semibold text-[var(--accent-coral)] hover:underline cursor-pointer"
+                  className="font-semibold text-[var(--brand-crimson)] hover:underline cursor-pointer"
                 >
                   Rs {totalReceivable.toLocaleString()} open receivable.
                 </button>
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => onNavigate('invoices')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold cursor-pointer btn-press shadow-xs"
               >
                 <Receipt size={14} weight="bold" />
                 <span>New Invoice</span>
@@ -115,7 +121,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenTransfer}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-[12px] font-medium hover:bg-[var(--bg-surface-subtle)] cursor-pointer btn-press"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] text-[var(--accent-blue)] border border-[var(--border-strong)] text-[12px] font-semibold hover:bg-[var(--bg-surface-subtle)] cursor-pointer btn-press"
               >
                 <Warehouse size={14} />
                 <span>Transfer Godam</span>
@@ -124,7 +130,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {/* Godam Snapshot Bar */}
-          <div className="grid grid-cols-5 gap-2 pt-6">
+          <div className="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-2 pt-6">
             {valuation.byGodam.map((g) => (
               <button
                 key={g.godam}

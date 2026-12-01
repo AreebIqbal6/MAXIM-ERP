@@ -214,7 +214,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press"
+              className="px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold cursor-pointer btn-press shadow-xs"
             >
               Receive Stock &amp; Update Avg Cost
             </button>

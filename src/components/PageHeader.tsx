@@ -30,7 +30,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             );
           })}
         </nav>
-        <h1 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
+        <h1 className="maxim-bar text-[24px] sm:text-[28px] leading-[1.15] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
           {title}
         </h1>
       </div>

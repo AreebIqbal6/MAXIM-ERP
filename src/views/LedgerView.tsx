@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Plus, UserPlus } from '@phosphor-icons/react';
+import { BookOpen, Plus, UserPlus, WhatsappLogo } from '@phosphor-icons/react';
 import { useErpStore } from '../store/useErpStore';
 import { computeCustomerBalance, computeDailyReceivables } from '../engine/ledger';
+import { buildWhatsAppUrl, generateLedgerWhatsAppText } from '../utils/whatsapp';
 
 export const LedgerView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   onShowToast,
@@ -130,38 +131,67 @@ export const LedgerView: React.FC<{ onShowToast: (msg: string) => void }> = ({
                 <span>All Accounts</span>
                 <span className="tabular-nums">Rs {totalReceivable.toLocaleString()}</span>
               </button>
-              {balances.map((b) => (
-                <button
-                  key={b.partyId}
-                  type="button"
-                  onClick={() => setSelectedPartyId(b.partyId)}
-                  className={`w-full py-2.5 px-2 -mx-2 rounded-lg text-left flex items-center justify-between gap-2 cursor-pointer ${
-                    selectedPartyId === b.partyId ? 'bg-[var(--bg-surface-subtle)]' : ''
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-[var(--text-primary)]">{b.partyName}</div>
-                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                      Billed Rs {b.totalBilled.toLocaleString()} · Paid Rs {b.totalPaid.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="text-right tabular-nums">
-                    {b.advanceCredit > 0 ? (
-                      <span className="text-[11.5px] font-semibold text-[var(--accent-emerald)]">
-                        Adv Rs {b.advanceCredit.toLocaleString()}
-                      </span>
-                    ) : (
-                      <span
-                        className={`text-[12px] font-semibold ${
-                          b.netReceivable > 0 ? 'text-[var(--accent-coral)]' : 'text-[var(--text-muted)]'
-                        }`}
+              {balances.map((b) => {
+                const cust = customers.find((c) => c.id === b.partyId);
+                const waLedgerUrl = buildWhatsAppUrl(
+                  generateLedgerWhatsAppText({
+                    partyName: b.partyName,
+                    city: cust?.city ?? 'Local',
+                    totalBilled: b.totalBilled,
+                    totalPaid: b.totalPaid,
+                    netReceivable: b.netReceivable,
+                    advanceCredit: b.advanceCredit,
+                  })
+                );
+                return (
+                  <div
+                    key={b.partyId}
+                    className={`py-2 px-2 -mx-2 rounded-lg flex items-center justify-between gap-2 ${
+                      selectedPartyId === b.partyId ? 'bg-[var(--bg-surface-subtle)]' : ''
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPartyId(b.partyId)}
+                      className="flex-1 text-left flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div>
+                        <div className="font-semibold text-[var(--text-primary)]">{b.partyName}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                          Billed Rs {b.totalBilled.toLocaleString()} · Paid Rs {b.totalPaid.toLocaleString()}
+                        </div>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        {b.advanceCredit > 0 ? (
+                          <span className="text-[11.5px] font-semibold text-[var(--accent-emerald)]">
+                            Adv Rs {b.advanceCredit.toLocaleString()}
+                          </span>
+                        ) : (
+                          <span
+                            className={`text-[12px] font-semibold ${
+                              b.netReceivable > 0 ? 'text-[var(--brand-crimson)]' : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            Rs {b.netReceivable.toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                    {!cust?.isWalking && (
+                      <a
+                        href={waLedgerUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Send ${b.partyName} statement on WhatsApp`}
+                        aria-label={`Send ${b.partyName} statement on WhatsApp`}
+                        className="w-7 h-7 rounded-full bg-[var(--brand-whatsapp)]/15 text-[var(--accent-emerald)] hover:bg-[var(--brand-whatsapp)]/30 flex items-center justify-center shrink-0 no-print"
                       >
-                        Rs {b.netReceivable.toLocaleString()}
-                      </span>
+                        <WhatsappLogo size={14} weight="fill" />
+                      </a>
                     )}
                   </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </section>
 
@@ -229,7 +259,7 @@ export const LedgerView: React.FC<{ onShowToast: (msg: string) => void }> = ({
             </div>
             <button
               type="submit"
-              className="w-full py-2 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press"
+              className="w-full py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold cursor-pointer btn-press shadow-xs"
             >
               Update Ledger &amp; Cash Drawer
             </button>

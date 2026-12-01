@@ -1,16 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle,
+  FilePdf,
   Plus,
   Printer,
   Receipt,
   Trash,
   Warning,
+  WhatsappLogo,
 } from '@phosphor-icons/react';
-import { GODAM_IDS, GodamId, UnitMode } from '../schemas/erpSchemas';
+import { GODAM_IDS, GodamId, Invoice, UnitMode } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { computeLineAmounts } from '../engine/costing';
 import { planGodamFulfillment } from '../engine/inventory';
+import { computeCustomerBalance } from '../engine/ledger';
+import { ReceiptModal } from '../components/ReceiptModal';
+import { buildWhatsAppUrl, generateInvoiceWhatsAppText } from '../utils/whatsapp';
 
 interface DraftLine {
   key: string;
@@ -25,9 +30,10 @@ interface DraftLine {
 export const InvoiceView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   onShowToast,
 }) => {
-  const { products, customers, invoices, createInvoice } = useErpStore();
+  const { products, customers, invoices, ledgerEntries, createInvoice } = useErpStore();
   const firstProd = products[0];
 
+  const [activeReceipt, setActiveReceipt] = useState<Invoice | null>(null);
   const [customerId, setCustomerId] = useState(customers[1]?.id ?? customers[0]?.id ?? '');
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Bank' | 'Credit'>('Cash');
   const [paidAmount, setPaidAmount] = useState('');
@@ -112,6 +118,9 @@ export const InvoiceView: React.FC<{ onShowToast: (msg: string) => void }> = ({
     if (res.ok) {
       onShowToast(res.message);
       setPaidAmount('');
+      if (res.invoice) {
+        setActiveReceipt(res.invoice);
+      }
     } else {
       onShowToast(res.error);
     }
@@ -389,7 +398,7 @@ export const InvoiceView: React.FC<{ onShowToast: (msg: string) => void }> = ({
             )}
             <button
               type="submit"
-              className="px-4 py-2 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12.5px] font-medium cursor-pointer btn-press"
+              className="px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12.5px] font-semibold cursor-pointer btn-press shadow-xs"
             >
               Post Invoice &amp; Auto-Ledger
             </button>
@@ -400,43 +409,82 @@ export const InvoiceView: React.FC<{ onShowToast: (msg: string) => void }> = ({
       {/* Right: Recent Invoices Feed */}
       <section className="lg:col-span-5 cadra-card p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+          <h3 className="maxim-bar text-[14px] font-bold text-[var(--text-primary)]">
             Recent Bills ({invoices.length})
           </h3>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer no-print"
+            onClick={() => {
+              if (invoices[0]) setActiveReceipt(invoices[0]);
+              else window.print();
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer no-print"
           >
             <Printer size={12} />
-            <span>Print</span>
+            <span>Latest Bill</span>
           </button>
         </div>
 
         <div className="divide-y divide-[var(--border-subtle)] max-h-[520px] overflow-y-auto">
-          {invoices.map((inv) => (
-            <div key={inv.id} className="py-3 space-y-1 text-[12px]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="font-semibold text-[var(--text-primary)]">
-                  {inv.id} · {inv.customerName}
+          {invoices.map((inv) => {
+            const waUrl = buildWhatsAppUrl(generateInvoiceWhatsAppText(inv));
+            return (
+              <div key={inv.id} className="py-3 space-y-1.5 text-[12px]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-semibold text-[var(--text-primary)]">
+                    {inv.id} · {inv.customerName}
+                  </div>
+                  <div className="font-semibold text-[var(--text-primary)] tabular-nums">
+                    Rs {inv.subtotal.toLocaleString()}
+                  </div>
                 </div>
-                <div className="font-semibold text-[var(--text-primary)] tabular-nums">
-                  Rs {inv.subtotal.toLocaleString()}
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
+                  <span>
+                    {inv.date} · {inv.paymentMethod} ·{' '}
+                    {inv.lines.map((l) => `${l.brand} (${l.godam})`).join(', ')}
+                  </span>
+                  <span className="text-[var(--accent-emerald)] font-semibold">
+                    +Rs {inv.totalProfit.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 pt-0.5 no-print">
+                  <button
+                    type="button"
+                    onClick={() => setActiveReceipt(inv)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--accent-blue)] hover:bg-[var(--bg-surface-muted)] cursor-pointer btn-press"
+                  >
+                    <FilePdf size={12} weight="bold" />
+                    <span>Receipt / PDF</span>
+                  </button>
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--brand-whatsapp)]/15 border border-[var(--brand-whatsapp)]/40 text-[11px] font-semibold text-[var(--accent-emerald)] hover:bg-[var(--brand-whatsapp)]/25 cursor-pointer btn-press"
+                  >
+                    <WhatsappLogo size={12} weight="fill" />
+                    <span>WhatsApp</span>
+                  </a>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
-                <span>
-                  {inv.date} · {inv.paymentMethod} ·{' '}
-                  {inv.lines.map((l) => `${l.brand} (${l.godam})`).join(', ')}
-                </span>
-                <span className="text-[var(--accent-emerald)] font-semibold">
-                  +Rs {inv.totalProfit.toLocaleString()}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
+
+      <ReceiptModal
+        invoice={activeReceipt}
+        netLedgerDue={
+          activeReceipt
+            ? (() => {
+                const c = customers.find((x) => x.id === activeReceipt.customerId);
+                return c ? computeCustomerBalance(c, ledgerEntries).netReceivable : 0;
+              })()
+            : 0
+        }
+        onClose={() => setActiveReceipt(null)}
+        onShowToast={onShowToast}
+      />
     </div>
   );
 };

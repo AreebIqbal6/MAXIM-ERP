@@ -24,6 +24,12 @@ import {
   Product,
   TransferStockSchema,
 } from '../schemas/erpSchemas';
+import {
+  buildWhatsAppUrl,
+  formatPhoneNumberForWhatsApp,
+  generateInvoiceWhatsAppText,
+} from '../utils/whatsapp';
+import { idbGet, idbSet } from '../utils/idbStorage';
 
 const sampleProduct: Product = {
   id: 'p-king-4r',
@@ -303,5 +309,22 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
       qty: -3,
     });
     expect(negQty.success).toBe(false);
+  });
+
+  it('formats Pakistani phone numbers and Maxim WhatsApp invoice URLs cleanly', async () => {
+    expect(formatPhoneNumberForWhatsApp('0331-2448064')).toBe('923312448064');
+    expect(formatPhoneNumberForWhatsApp('3312448064')).toBe('923312448064');
+
+    const msg = generateInvoiceWhatsAppText(invoices[0], { netBalanceDue: 250000 });
+    expect(msg).toContain('MAXIM THERMAL ENGINEERING');
+    expect(msg).toContain('INV-1');
+    expect(msg).toContain('250,000');
+
+    const url = buildWhatsAppUrl(msg, '0331-2448064');
+    expect(url.startsWith('https://api.whatsapp.com/send?phone=923312448064&text=')).toBe(true);
+
+    await idbSet('test_erp_key', { count: 42 });
+    const loaded = await idbGet('test_erp_key', { count: 0 });
+    expect(loaded.count).toBe(42);
   });
 });

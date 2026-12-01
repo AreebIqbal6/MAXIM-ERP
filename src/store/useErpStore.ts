@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { zustandIdbStorage } from '../utils/idbStorage';
 import {
   CreateInvoiceSchema,
   Customer,
@@ -26,7 +27,9 @@ import {
 import { computeLineAmounts, computeWeightedAverageCost } from '../engine/costing';
 import { getTotalStock, planGodamFulfillment } from '../engine/inventory';
 
-export type ActionResult = { ok: true; message: string } | { ok: false; error: string };
+export type ActionResult =
+  | { ok: true; message: string; invoice?: Invoice }
+  | { ok: false; error: string };
 
 interface ErpState {
   products: Product[];
@@ -327,6 +330,7 @@ export const useErpStore = create<ErpState>()(
         return {
           ok: true,
           message: `Created ${invoiceId} for ${customer.name} (Rs ${subtotal.toLocaleString()} · Profit Rs ${totalProfit.toLocaleString()})`,
+          invoice: newInvoice,
         };
       },
 
@@ -419,6 +423,7 @@ export const useErpStore = create<ErpState>()(
     {
       name: 'cadra_radiator_erp_v1',
       version: 1,
+      storage: createJSONStorage(() => zustandIdbStorage),
     }
   )
 );

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import {
   Bell,
-  Factory,
   MagnifyingGlass,
   Moon,
+  Plus,
   Sun,
   Warning,
   CheckCircle,
@@ -22,6 +22,7 @@ export type MainNavId =
 interface TopNavProps {
   activeNav: MainNavId;
   onSelectNav: (id: MainNavId) => void;
+  onQuickInvoice: () => void;
   lowStockCount: number;
   openReceivablesCount: number;
   theme: 'light' | 'dark';
@@ -32,6 +33,7 @@ interface TopNavProps {
 export const TopNav: React.FC<TopNavProps> = ({
   activeNav,
   onSelectNav,
+  onQuickInvoice,
   lowStockCount,
   openReceivablesCount,
   theme,
@@ -51,22 +53,21 @@ export const TopNav: React.FC<TopNavProps> = ({
   ];
 
   return (
-    <header className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 pt-4 pb-2 flex items-center justify-between gap-3">
+    <header className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 pt-3.5 pb-2 flex items-center justify-between gap-3">
       <button
         type="button"
         onClick={() => onSelectNav('dashboard')}
         className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
+        aria-label="Maxim Thermal Engineering Dashboard"
       >
-        <span className="w-9 h-9 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] flex items-center justify-center shadow-sm transition-transform duration-150 group-active:scale-95">
-          <Factory size={18} weight="bold" />
-        </span>
-        <span className="flex flex-col leading-tight">
-          <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-            Cadra
-          </span>
-          <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
-            Radiator Factory ERP
-          </span>
+        <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-white border border-[var(--border-subtle)] shadow-[var(--shadow-pill)] transition-transform duration-150 group-active:scale-95">
+          <img
+            src="/brand/maxim-logo.webp"
+            alt="Maxim Thermal Engineering"
+            width={156}
+            height={36}
+            className="h-7 sm:h-8 w-auto object-contain"
+          />
         </span>
       </button>
 
@@ -80,6 +81,15 @@ export const TopNav: React.FC<TopNavProps> = ({
       </nav>
 
       <div className="flex items-center gap-2 shrink-0 relative">
+        <button
+          type="button"
+          onClick={onQuickInvoice}
+          className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold shadow-[var(--shadow-pill)] cursor-pointer btn-press"
+        >
+          <Plus size={14} weight="bold" />
+          <span>New Invoice</span>
+        </button>
+
         <button
           type="button"
           onClick={onOpenSearch}
@@ -106,7 +116,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         >
           <Bell size={17} />
           {(lowStockCount > 0 || openReceivablesCount > 0) && (
-            <span className="absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full bg-[var(--accent-coral)]" />
+            <span className="absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full bg-[var(--brand-crimson)]" />
           )}
         </button>
 
@@ -114,7 +124,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <div className="absolute right-0 top-11 z-40 w-80 cadra-card p-3.5 shadow-[var(--shadow-tooltip)]">
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
               <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                Factory &amp; Ledger Alerts
+                Maxim Plant &amp; Ledger Alerts
               </span>
               <button
                 type="button"
@@ -133,7 +143,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 }}
                 className="w-full text-left flex items-start gap-2.5 p-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
               >
-                <Warning size={15} weight="fill" className="text-[var(--accent-coral)] mt-0.5 shrink-0" />
+                <Warning size={15} weight="fill" className="text-[var(--brand-crimson)] mt-0.5 shrink-0" />
                 <div>
                   <div className="font-medium text-[var(--text-primary)]">
                     {lowStockCount} SKUs at or below reorder point
@@ -157,7 +167,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                     {openReceivablesCount} customer ledgers with receivable balance
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    Update Cash or Bank receipts
+                    Update Cash, Bank receipts, or send WhatsApp reminder
                   </div>
                 </div>
               </button>
@@ -166,10 +176,10 @@ export const TopNav: React.FC<TopNavProps> = ({
         )}
 
         <div
-          title="Factory Admin"
-          className="w-9 h-9 rounded-full bg-[var(--bg-kpi-accent)] text-[var(--text-kpi-accent)] border border-[var(--border-subtle)] flex items-center justify-center text-[11.5px] font-semibold select-none"
+          title="Maxim Thermal Engineering"
+          className="w-9 h-9 rounded-full bg-[var(--brand-navy)] text-white border border-[var(--border-subtle)] flex items-center justify-center text-[11.5px] font-bold select-none"
         >
-          NH
+          MT
         </div>
       </div>
     </header>

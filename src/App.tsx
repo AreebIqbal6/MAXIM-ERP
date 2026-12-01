@@ -1,19 +1,39 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useErpStore } from './store/useErpStore';
 import { getTotalStock } from './engine/inventory';
 import { computeCustomerBalance } from './engine/ledger';
 import { MainNavId, TopNav } from './components/TopNav';
 import { FloatingDock } from './components/FloatingDock';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { VersionGate } from './components/VersionGate';
 import { PageHeader } from './components/PageHeader';
 import { AppModals, ModalType } from './components/AppModals';
-import { DashboardView } from './views/DashboardView';
-import { InventoryView } from './views/InventoryView';
-import { InvoiceView } from './views/InvoiceView';
-import { LedgerView } from './views/LedgerView';
-import { CashExpenseView } from './views/CashExpenseView';
-import { ReportingView } from './views/ReportingView';
-import { SetupOpeningView } from './views/SetupOpeningView';
-import { NotFoundView } from './views/NotFoundView';
+
+const DashboardView = lazy(() =>
+  import('./views/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const InventoryView = lazy(() =>
+  import('./views/InventoryView').then((m) => ({ default: m.InventoryView }))
+);
+const InvoiceView = lazy(() =>
+  import('./views/InvoiceView').then((m) => ({ default: m.InvoiceView }))
+);
+const LedgerView = lazy(() =>
+  import('./views/LedgerView').then((m) => ({ default: m.LedgerView }))
+);
+const CashExpenseView = lazy(() =>
+  import('./views/CashExpenseView').then((m) => ({ default: m.CashExpenseView }))
+);
+const ReportingView = lazy(() =>
+  import('./views/ReportingView').then((m) => ({ default: m.ReportingView }))
+);
+const SetupOpeningView = lazy(() =>
+  import('./views/SetupOpeningView').then((m) => ({ default: m.SetupOpeningView }))
+);
+const NotFoundView = lazy(() =>
+  import('./views/NotFoundView').then((m) => ({ default: m.NotFoundView }))
+);
 
 const NAV_PATHS: Record<MainNavId, string> = {
   dashboard: '/',
@@ -106,19 +126,19 @@ export function App() {
   const activeNav: MainNavId = routeState === '404' ? 'dashboard' : routeState;
 
   const headerMap: Record<MainNavId, { breadcrumbs: string[]; title: string }> = {
-    dashboard: { breadcrumbs: ['Cadra Factory', 'Dashboard'], title: 'Dashboard' },
-    invoices: { breadcrumbs: ['Cadra Factory', 'Billing', 'Invoices'], title: 'Invoices' },
-    stock: { breadcrumbs: ['Cadra Factory', 'Inventory', 'Godams G1–G5'], title: 'Stock & Godams' },
-    ledgers: { breadcrumbs: ['Cadra Factory', 'Accounting', 'Ledgers'], title: 'Auto-Ledgers' },
-    cash: { breadcrumbs: ['Cadra Factory', 'Cash Drawer', 'Expenses'], title: 'Cash & Expenses' },
-    reporting: { breadcrumbs: ['Cadra Factory', 'Reporting', 'Analytics'], title: 'Reporting & Forecasting' },
-    setup: { breadcrumbs: ['Cadra Factory', 'System', 'Opening Setup'], title: 'Opening Setup' },
+    dashboard: { breadcrumbs: ['Maxim Thermal', 'Operations'], title: 'Dashboard' },
+    invoices: { breadcrumbs: ['Maxim Thermal', 'Billing', 'Invoices'], title: 'Invoices & Dispatch' },
+    stock: { breadcrumbs: ['Maxim Thermal', 'Inventory', 'Godams G1–G5'], title: 'Stock & Godams' },
+    ledgers: { breadcrumbs: ['Maxim Thermal', 'Accounting', 'Ledgers'], title: 'Auto-Ledgers' },
+    cash: { breadcrumbs: ['Maxim Thermal', 'Cash Drawer', 'Expenses'], title: 'Cash & Expenses' },
+    reporting: { breadcrumbs: ['Maxim Thermal', 'Reporting', 'Analytics'], title: 'Reporting & Forecasting' },
+    setup: { breadcrumbs: ['Maxim Thermal', 'System', 'Opening Setup'], title: 'Opening Setup' },
   };
 
-  const mobileItems: { id: MainNavId; label: string }[] = [
+  const mobileSecondaryItems: { id: MainNavId; label: string }[] = [
     { id: 'dashboard', label: 'Dashboard' },
     { id: 'invoices', label: 'Invoices' },
-    { id: 'stock', label: 'Stock' },
+    { id: 'stock', label: 'Godams' },
     { id: 'ledgers', label: 'Ledgers' },
     { id: 'cash', label: 'Cash' },
     { id: 'reporting', label: 'Reporting' },
@@ -126,10 +146,13 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] pb-14">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] pb-24 lg:pb-14">
+      <OfflineIndicator />
+
       <TopNav
         activeNav={activeNav}
         onSelectNav={navigate}
+        onQuickInvoice={() => navigate('invoices')}
         lowStockCount={lowStockCount}
         openReceivablesCount={openReceivablesCount}
         theme={theme}
@@ -137,13 +160,14 @@ export function App() {
         onOpenSearch={() => setModal('search')}
       />
 
-      <div className="lg:hidden px-4 py-2 overflow-x-auto no-scrollbar flex items-center gap-1.5">
-        {mobileItems.map((m) => (
+      {/* Secondary horizontal strip for quick access to Reporting & Setup on mobile */}
+      <div className="lg:hidden px-4 py-1.5 overflow-x-auto no-scrollbar flex items-center gap-1.5 no-print">
+        {mobileSecondaryItems.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => navigate(m.id)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-[12px] font-medium cursor-pointer ${
+            className={`shrink-0 px-3 py-1.5 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors ${
               routeState === m.id
                 ? 'bg-[var(--bg-active-pill)] text-[var(--text-active-pill)]'
                 : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
@@ -163,37 +187,48 @@ export function App() {
       />
 
       <main id="main-content" className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 xl:pl-16 pt-2">
-        {routeState === '404' ? (
-          <NotFoundView onGoHome={() => navigate('dashboard')} />
-        ) : (
-          <>
-            <PageHeader
-              breadcrumbs={headerMap[activeNav].breadcrumbs}
-              title={headerMap[activeNav].title}
-              lowStockCount={lowStockCount}
-              totalUnits={totalUnits}
-            />
+        <Suspense
+          fallback={
+            <div className="cadra-card p-6 text-[13px] text-[var(--text-muted)]">
+              Loading module...
+            </div>
+          }
+        >
+          {routeState === '404' ? (
+            <NotFoundView onGoHome={() => navigate('dashboard')} />
+          ) : (
+            <>
+              <PageHeader
+                breadcrumbs={headerMap[activeNav].breadcrumbs}
+                title={headerMap[activeNav].title}
+                lowStockCount={lowStockCount}
+                totalUnits={totalUnits}
+              />
 
-            {routeState === 'dashboard' && (
-              <DashboardView
-                onNavigate={navigate}
-                onOpenTransfer={() => setModal('transfer')}
-              />
-            )}
-            {routeState === 'invoices' && <InvoiceView onShowToast={showToast} />}
-            {routeState === 'stock' && (
-              <InventoryView
-                onOpenTransfer={() => setModal('transfer')}
-                onShowToast={showToast}
-              />
-            )}
-            {routeState === 'ledgers' && <LedgerView onShowToast={showToast} />}
-            {routeState === 'cash' && <CashExpenseView onShowToast={showToast} />}
-            {routeState === 'reporting' && <ReportingView onShowToast={showToast} />}
-            {routeState === 'setup' && <SetupOpeningView onShowToast={showToast} />}
-          </>
-        )}
+              {routeState === 'dashboard' && (
+                <DashboardView
+                  onNavigate={navigate}
+                  onOpenTransfer={() => setModal('transfer')}
+                />
+              )}
+              {routeState === 'invoices' && <InvoiceView onShowToast={showToast} />}
+              {routeState === 'stock' && (
+                <InventoryView
+                  onOpenTransfer={() => setModal('transfer')}
+                  onShowToast={showToast}
+                />
+              )}
+              {routeState === 'ledgers' && <LedgerView onShowToast={showToast} />}
+              {routeState === 'cash' && <CashExpenseView onShowToast={showToast} />}
+              {routeState === 'reporting' && <ReportingView onShowToast={showToast} />}
+              {routeState === 'setup' && <SetupOpeningView onShowToast={showToast} />}
+            </>
+          )}
+        </Suspense>
       </main>
+
+      <MobileBottomNav activeNav={activeNav} onSelectNav={navigate} />
+      <VersionGate />
 
       <AppModals
         modal={modal}
@@ -205,7 +240,7 @@ export function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-full bg-[var(--bg-dock)] text-white text-[12px] font-medium shadow-[var(--shadow-dock)] border border-white/10"
+          className="fixed bottom-20 lg:bottom-5 right-4 sm:right-5 z-50 px-4 py-2.5 rounded-full bg-[var(--brand-navy)] text-white text-[12px] font-semibold shadow-[var(--shadow-dock)] border border-white/15"
         >
           {toast}
         </div>
