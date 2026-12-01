@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowCounterClockwise,
   CloudCheck,
@@ -6,6 +6,7 @@ import {
   FolderOpen,
   ShieldCheck,
   SlidersHorizontal,
+  UploadSimple,
 } from '@phosphor-icons/react';
 import { OPERATOR_ROLES, OperatorRole } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
@@ -18,6 +19,7 @@ import {
   getLinkedBackupFolderName,
   isDirectoryPickerSupported,
   linkLocalBackupDirectory,
+  parseFullErpJsonBackup,
 } from '../utils/autoBackup';
 
 export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> = ({
@@ -42,8 +44,11 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
     refreshSyncCount,
     runSyncFlush,
     updateOpeningBalances,
+    restoreFromBackup,
     resetDemoData,
   } = useErpStore();
+
+  const restoreInputRef = useRef<HTMLInputElement>(null);
 
   const [cash, setCash] = useState(String(openingCash));
   const [bank, setBank] = useState(String(openingBank));
@@ -221,6 +226,10 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
                   ledgerEntries,
                   expenses,
                   shifts,
+                  openingCash,
+                  openingBank,
+                  openingPayable,
+                  startDate,
                 });
                 onShowToast('Downloaded full Maxim Thermal ERP backup archive');
               }}
@@ -228,6 +237,34 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
             >
               <DownloadSimple size={14} />
               <span>Export Full Vault (.json)</span>
+            </button>
+
+            <input
+              ref={restoreInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                const txt = await file.text();
+                const parsed = parseFullErpJsonBackup(txt);
+                if (!parsed.ok) {
+                  onShowToast(parsed.error);
+                  return;
+                }
+                const res = restoreFromBackup(parsed.data);
+                onShowToast(res.ok ? res.message : res.error);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => restoreInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
+            >
+              <UploadSimple size={14} />
+              <span>Restore Vault (.json)</span>
             </button>
 
             <button

@@ -44,7 +44,7 @@ import { computeLineAmounts, computeWeightedAverageCost } from '../engine/costin
 import { getStockValuation, getTotalStock, planGodamFulfillment } from '../engine/inventory';
 import { computeCashDrawerSummary } from '../engine/ledger';
 import { enqueueSyncMutation, flushSyncQueue, getPendingSyncQueue } from '../utils/safeSync';
-import { recordRollingSnapshot } from '../utils/autoBackup';
+import { FullErpBackupPayload, recordRollingSnapshot } from '../utils/autoBackup';
 
 export type ActionResult =
   | { ok: true; message: string; invoice?: Invoice }
@@ -187,6 +187,7 @@ interface ErpState {
   }) => ActionResult;
   toggleScheduleEventDone: (id: string) => void;
   bumpCalendarReminder: (id: string) => void;
+  restoreFromBackup: (payload: FullErpBackupPayload) => ActionResult;
   resetDemoData: () => void;
 }
 
@@ -910,6 +911,26 @@ export const useErpStore = create<ErpState>()(
             e.id === id ? { ...e, reminderCount: e.reminderCount + 1 } : e
           ),
         }));
+      },
+
+      restoreFromBackup: (payload) => {
+        set((s) => ({
+          products: payload.products,
+          customers: payload.customers,
+          suppliers: payload.suppliers.length > 0 ? payload.suppliers : s.suppliers,
+          invoices: payload.invoices,
+          ledgerEntries: payload.ledgerEntries,
+          expenses: payload.expenses,
+          shifts: payload.shifts,
+          openingCash: payload.openingCash ?? s.openingCash,
+          openingBank: payload.openingBank ?? s.openingBank,
+          openingPayable: payload.openingPayable ?? s.openingPayable,
+          startDate: payload.startDate ?? s.startDate,
+        }));
+        return {
+          ok: true,
+          message: `Restored ${payload.invoices.length} invoices and ${payload.products.length} SKUs from backup`,
+        };
       },
 
       resetDemoData: () => {

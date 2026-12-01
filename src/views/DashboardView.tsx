@@ -22,6 +22,9 @@ import { MainNavId } from '../components/TopNav';
 
 interface DashboardViewProps {
   onNavigate: (nav: MainNavId) => void;
+  onOpenAging?: () => void;
+  onOpenInvoice?: (invoiceId: string) => void;
+  onOpenPartyLedger?: (partyId: string) => void;
   onQuickInvoice?: () => void;
   onOpenTransfer: () => void;
 }
@@ -37,6 +40,9 @@ function getGreetingPrefix(): string {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
+  onOpenAging,
+  onOpenInvoice,
+  onOpenPartyLedger,
   onQuickInvoice,
   onOpenTransfer,
 }) => {
@@ -317,7 +323,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </h2>
               <button
                 type="button"
-                onClick={() => onNavigate('invoices')}
+                onClick={() => (onOpenAging ? onOpenAging() : onNavigate('invoices'))}
                 className="text-[11.5px] font-semibold text-[var(--brand-crimson)] hover:underline cursor-pointer"
               >
                 Aging &gt;
@@ -576,7 +582,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {topParties.map((party, idx) => {
               const widthPct = Math.max(18, Math.round((party.billed / maxPartyBilled) * 100));
               return (
-                <div key={party.id} className="grid grid-cols-12 items-center gap-3 text-[12px]">
+                <button
+                  key={party.id}
+                  type="button"
+                  onClick={() =>
+                    onOpenPartyLedger ? onOpenPartyLedger(party.id) : onNavigate('ledgers')
+                  }
+                  className="w-full text-left grid grid-cols-12 items-center gap-3 text-[12px] p-1.5 -mx-1.5 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer transition-colors"
+                >
                   <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5 min-w-0">
                     <span className="w-7 h-7 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-bold text-[var(--brand-navy)] shrink-0">
                       {party.name
@@ -605,7 +618,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="col-span-3 sm:col-span-2 text-right font-bold text-[var(--text-primary)] tabular-nums">
                     Rs {Math.round(party.billed / 1000)}k
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -676,7 +689,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onNavigate('ledgers')}
+                      onClick={() =>
+                        onOpenPartyLedger ? onOpenPartyLedger(customer.id) : onNavigate('ledgers')
+                      }
                       className="text-[10.5px] font-semibold text-[var(--brand-crimson)] hover:underline cursor-pointer"
                     >
                       Collect
@@ -701,7 +716,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="divide-y divide-[var(--border-subtle)]">
             {invoices.slice(0, 4).map((inv) => (
-              <div key={inv.id} className="py-2.5 flex items-center justify-between gap-2 text-[12px]">
+              <button
+                key={inv.id}
+                type="button"
+                onClick={() => (onOpenInvoice ? onOpenInvoice(inv.id) : onNavigate('invoices'))}
+                className="w-full text-left py-2.5 px-2 -mx-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-2 text-[12px] cursor-pointer transition-colors"
+              >
                 <div className="min-w-0">
                   <div className="font-semibold text-[var(--text-primary)] truncate">
                     {inv.id} dispatched to {inv.customerName}
@@ -719,7 +739,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     +Rs {inv.totalProfit.toLocaleString()}
                   </span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>

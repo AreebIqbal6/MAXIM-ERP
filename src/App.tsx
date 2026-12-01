@@ -164,13 +164,49 @@ export function App() {
   );
 
   const [invoiceInitialTab, setInvoiceInitialTab] = useState<'desk' | 'builder' | 'aging' | 'reminders'>('desk');
+  const [selectedInvoiceDeepLink, setSelectedInvoiceDeepLink] = useState<string | undefined>(undefined);
   const [invoiceKeyCounter, setInvoiceKeyCounter] = useState(0);
+  const [selectedLedgerPartyId, setSelectedLedgerPartyId] = useState<string>('ALL');
+  const [ledgerKeyCounter, setLedgerKeyCounter] = useState(0);
+  const [transferProductId, setTransferProductId] = useState<string | undefined>(undefined);
 
   const openInvoiceBuilder = useCallback(() => {
     setInvoiceInitialTab('builder');
+    setSelectedInvoiceDeepLink(undefined);
     setInvoiceKeyCounter((c) => c + 1);
     navigate('invoices');
   }, [navigate]);
+
+  const openInvoiceAging = useCallback(() => {
+    setInvoiceInitialTab('aging');
+    setSelectedInvoiceDeepLink(undefined);
+    setInvoiceKeyCounter((c) => c + 1);
+    navigate('invoices');
+  }, [navigate]);
+
+  const openInvoiceById = useCallback(
+    (id: string) => {
+      setInvoiceInitialTab('desk');
+      setSelectedInvoiceDeepLink(id);
+      setInvoiceKeyCounter((c) => c + 1);
+      navigate('invoices');
+    },
+    [navigate]
+  );
+
+  const openPartyLedger = useCallback(
+    (partyId: string) => {
+      setSelectedLedgerPartyId(partyId);
+      setLedgerKeyCounter((c) => c + 1);
+      navigate('ledgers');
+    },
+    [navigate]
+  );
+
+  const openTransferModal = useCallback((productId?: string) => {
+    setTransferProductId(productId);
+    setModal('transfer');
+  }, []);
 
   const activeNav: MainNavId = routeState === '404' ? 'dashboard' : routeState;
 
@@ -249,7 +285,7 @@ export function App() {
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onOpenSearch={() => setModal('search')}
         onQuickInvoice={openInvoiceBuilder}
-        onOpenTransfer={() => setModal('transfer')}
+        onOpenTransfer={() => openTransferModal()}
         onOpenGodams={() => navigate('stock', 'godams')}
       />
 
@@ -277,8 +313,11 @@ export function App() {
               {routeState === 'dashboard' && (
                 <DashboardView
                   onNavigate={(nav) => navigate(nav, nav === 'stock' ? 'godams' : 'stock')}
+                  onOpenAging={openInvoiceAging}
+                  onOpenInvoice={openInvoiceById}
+                  onOpenPartyLedger={openPartyLedger}
                   onQuickInvoice={openInvoiceBuilder}
-                  onOpenTransfer={() => setModal('transfer')}
+                  onOpenTransfer={() => openTransferModal()}
                 />
               )}
               {routeState === 'approvals' && <ApprovalsView onShowToast={showToast} />}
@@ -292,6 +331,7 @@ export function App() {
                 <InvoiceView
                   key={invoiceKeyCounter}
                   initialTab={invoiceInitialTab}
+                  initialInvoiceId={selectedInvoiceDeepLink}
                   onShowToast={showToast}
                 />
               )}
@@ -299,11 +339,17 @@ export function App() {
                 <InventoryView
                   key={stockInitialTab}
                   initialSubTab={stockInitialTab}
-                  onOpenTransfer={() => setModal('transfer')}
+                  onOpenTransfer={(pid) => openTransferModal(pid)}
                   onShowToast={showToast}
                 />
               )}
-              {routeState === 'ledgers' && <LedgerView onShowToast={showToast} />}
+              {routeState === 'ledgers' && (
+                <LedgerView
+                  key={ledgerKeyCounter}
+                  initialPartyId={selectedLedgerPartyId}
+                  onShowToast={showToast}
+                />
+              )}
               {routeState === 'cash' && <CashExpenseView onShowToast={showToast} />}
               {routeState === 'reporting' && <ReportingView onShowToast={showToast} />}
               {routeState === 'setup' && <SetupOpeningView onShowToast={showToast} />}
@@ -321,7 +367,11 @@ export function App() {
 
       <AppModals
         modal={modal}
-        onClose={() => setModal(null)}
+        transferProductId={transferProductId}
+        onClose={() => {
+          setTransferProductId(undefined);
+          setModal(null);
+        }}
         onNavigate={(nav) => navigate(nav)}
         onShowToast={showToast}
       />

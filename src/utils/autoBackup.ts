@@ -180,7 +180,9 @@ export async function saveInvoiceBackupBundle(invoice: Invoice): Promise<'folder
   return 'download';
 }
 
-export function downloadFullErpJsonBackup(state: {
+export interface FullErpBackupPayload {
+  system?: string;
+  exportedAt?: string;
   products: Product[];
   customers: Customer[];
   suppliers: SupplierPayable[];
@@ -188,8 +190,14 @@ export function downloadFullErpJsonBackup(state: {
   ledgerEntries: LedgerEntry[];
   expenses: ExpenseRecord[];
   shifts: ShiftClosing[];
-}): void {
-  const payload = {
+  openingCash?: number;
+  openingBank?: number;
+  openingPayable?: number;
+  startDate?: string;
+}
+
+export function downloadFullErpJsonBackup(state: FullErpBackupPayload): void {
+  const payload: FullErpBackupPayload = {
     system: 'Maxim Thermal Engineering — Radiator Factory ERP',
     exportedAt: new Date().toISOString(),
     ...state,
@@ -203,4 +211,39 @@ export function downloadFullErpJsonBackup(state: {
   a.download = `Maxim-Thermal-Full-Backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function parseFullErpJsonBackup(
+  rawJson: string
+): { ok: true; data: FullErpBackupPayload } | { ok: false; error: string } {
+  try {
+    const parsed = JSON.parse(rawJson) as Partial<FullErpBackupPayload>;
+    if (
+      !parsed ||
+      !Array.isArray(parsed.products) ||
+      !Array.isArray(parsed.customers) ||
+      !Array.isArray(parsed.invoices) ||
+      !Array.isArray(parsed.ledgerEntries)
+    ) {
+      return { ok: false, error: 'Invalid backup file: missing core ERP arrays.' };
+    }
+    return {
+      ok: true,
+      data: {
+        products: parsed.products,
+        customers: parsed.customers,
+        suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : [],
+        invoices: parsed.invoices,
+        ledgerEntries: parsed.ledgerEntries,
+        expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+        shifts: Array.isArray(parsed.shifts) ? parsed.shifts : [],
+        openingCash: typeof parsed.openingCash === 'number' ? parsed.openingCash : undefined,
+        openingBank: typeof parsed.openingBank === 'number' ? parsed.openingBank : undefined,
+        openingPayable: typeof parsed.openingPayable === 'number' ? parsed.openingPayable : undefined,
+        startDate: typeof parsed.startDate === 'string' ? parsed.startDate : undefined,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'Backup file is not valid JSON.' };
+  }
 }

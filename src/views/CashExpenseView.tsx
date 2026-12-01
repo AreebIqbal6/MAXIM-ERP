@@ -235,9 +235,18 @@ export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> =
               />
             </label>
             <label className="block">
-              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                Physical Counted Cash (Rs)
-              </span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                  Physical Counted Cash (Rs)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCountedCash(String(drawer.cashInDrawer))}
+                  className="text-[10.5px] font-semibold text-[var(--brand-crimson)] hover:underline cursor-pointer"
+                >
+                  Match Drawer
+                </button>
+              </div>
               <input
                 type="number"
                 min={0}

@@ -8,6 +8,7 @@ export type ModalType = null | 'search' | 'transfer';
 
 interface AppModalsProps {
   modal: ModalType;
+  transferProductId?: string;
   onClose: () => void;
   onNavigate: (nav: MainNavId) => void;
   onShowToast: (msg: string) => void;
@@ -15,13 +16,16 @@ interface AppModalsProps {
 
 export const AppModals: React.FC<AppModalsProps> = ({
   modal,
+  transferProductId,
   onClose,
   onNavigate,
   onShowToast,
 }) => {
   const { products, customers, invoices, transferStock } = useErpStore();
   const [query, setQuery] = useState('');
-  const [productId, setProductId] = useState(products[0]?.id ?? '');
+  const [selectedProdOverride, setSelectedProdOverride] = useState<string>('');
+  const productId = selectedProdOverride || transferProductId || products[0]?.id || '';
+  const selectedProd = products.find((p) => p.id === productId);
   const [fromGodam, setFromGodam] = useState<GodamId>('G3');
   const [toGodam, setToGodam] = useState<GodamId>('G1');
   const [qty, setQty] = useState('2');
@@ -225,7 +229,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
                 </span>
                 <select
                   value={productId}
-                  onChange={(e) => setProductId(e.target.value)}
+                  onChange={(e) => setSelectedProdOverride(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
                 >
                   {products.map((p) => (
@@ -248,7 +252,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
                   >
                     {GODAM_IDS.map((g) => (
                       <option key={g} value={g}>
-                        {g}
+                        {g} ({selectedProd?.stockByGodam[g] ?? 0} pcs)
                       </option>
                     ))}
                   </select>
@@ -265,7 +269,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
                   >
                     {GODAM_IDS.map((g) => (
                       <option key={g} value={g}>
-                        {g}
+                        {g} ({selectedProd?.stockByGodam[g] ?? 0} pcs)
                       </option>
                     ))}
                   </select>

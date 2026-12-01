@@ -23,7 +23,7 @@ import { SlidingTabs } from '../components/SlidingTabs';
 
 interface InventoryViewProps {
   initialSubTab?: 'stock' | 'godams' | 'intake' | 'new-sku';
-  onOpenTransfer: () => void;
+  onOpenTransfer: (productId?: string) => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -155,7 +155,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onOpenTransfer}
+            onClick={() => onOpenTransfer()}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press shadow-[var(--shadow-pill)]"
           >
             <ArrowsLeftRight size={14} />
@@ -598,6 +598,26 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </span>
                     </div>
                     <GodamFiveDotStrip product={p} />
+                    <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIntakeProductId(p.id);
+                          setIntakeCost(String(p.avgCost));
+                          setSubTab('intake');
+                        }}
+                        className="flex-1 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer"
+                      >
+                        + Add Batch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenTransfer(p.id)}
+                        className="flex-1 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--accent-blue)] cursor-pointer"
+                      >
+                        Transfer
+                      </button>
+                    </div>
                   </article>
                 );
               })}
@@ -619,6 +639,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <th className="py-2.5 pr-2 text-right">Sell Rate</th>
                     <th className="py-2.5 px-3">G1–G5 Bay Dots</th>
                     <th className="py-2.5 pl-2 text-right">Total</th>
+                    <th className="py-2.5 pl-3 text-right">Quick Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
@@ -659,12 +680,32 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             {total} pcs
                           </span>
                         </td>
+                        <td className="py-3 pl-3 text-right whitespace-nowrap space-x-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIntakeProductId(p.id);
+                              setIntakeCost(String(p.avgCost));
+                              setSubTab('intake');
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
+                          >
+                            + Batch
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenTransfer(p.id)}
+                            className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--accent-blue)] hover:border-[var(--border-strong)] cursor-pointer"
+                          >
+                            Transfer
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
                   {filteredProducts.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
+                      <td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">
                         No products match the selected Brand, Size, Category, or Godam filter.
                       </td>
                     </tr>

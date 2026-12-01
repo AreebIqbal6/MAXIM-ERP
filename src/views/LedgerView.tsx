@@ -6,9 +6,10 @@ import { buildWhatsAppUrl, generateLedgerWhatsAppText } from '../utils/whatsapp'
 import { PartyPaymentDots } from '../components/ActivityDotMatrix';
 import { SlidingTabs } from '../components/SlidingTabs';
 
-export const LedgerView: React.FC<{ onShowToast: (msg: string) => void }> = ({
-  onShowToast,
-}) => {
+export const LedgerView: React.FC<{
+  initialPartyId?: string;
+  onShowToast: (msg: string) => void;
+}> = ({ initialPartyId = 'ALL', onShowToast }) => {
   const {
     customers,
     suppliers,
@@ -19,8 +20,10 @@ export const LedgerView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   } = useErpStore();
 
   const [ledgerTab, setLedgerTab] = useState<'receivables' | 'payables'>('receivables');
-  const [selectedPartyId, setSelectedPartyId] = useState<string>('ALL');
-  const [payCustomerId, setPayCustomerId] = useState(customers[1]?.id ?? customers[0]?.id ?? '');
+  const [selectedPartyId, setSelectedPartyId] = useState<string>(initialPartyId);
+  const [payCustomerId, setPayCustomerId] = useState(
+    initialPartyId !== 'ALL' ? initialPartyId : (customers[1]?.id ?? customers[0]?.id ?? '')
+  );
   const [payAmount, setPayAmount] = useState('50000');
   const [payMethod, setPayMethod] = useState<'Cash' | 'Bank'>('Cash');
   const [payType, setPayType] = useState<'Payment' | 'Advance'>('Payment');

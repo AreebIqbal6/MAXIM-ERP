@@ -38,8 +38,9 @@ interface DraftLine {
 
 export const InvoiceView: React.FC<{
   initialTab?: InvoiceTab;
+  initialInvoiceId?: string;
   onShowToast: (msg: string) => void;
-}> = ({ initialTab = 'desk', onShowToast }) => {
+}> = ({ initialTab = 'desk', initialInvoiceId, onShowToast }) => {
   const {
     products,
     customers,
@@ -55,7 +56,9 @@ export const InvoiceView: React.FC<{
   const [activeTab, setActiveTab] = useState<InvoiceTab>(initialTab);
   const [deskFilter, setDeskFilter] = useState<DeskFilter>('all');
   const [deskSearch, setDeskSearch] = useState('');
-  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>(invoices[0]?.id ?? '');
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>(
+    initialInvoiceId || invoices[0]?.id || ''
+  );
   const [activeReceipt, setActiveReceipt] = useState<Invoice | null>(null);
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
   const [quickPayAmount, setQuickPayAmount] = useState('');
