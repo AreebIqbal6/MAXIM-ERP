@@ -15,16 +15,32 @@ import {
 } from '../engine/analytics';
 import { YEARLY_REVENUE_SERIES } from '../data/seedData';
 import { MarginGauge, RevenueCostSpline } from '../components/Charts';
+import { DispatchActivityHeatmap } from '../components/ActivityDotMatrix';
 import { SlidingTabs } from '../components/SlidingTabs';
 
 export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   onShowToast,
 }) => {
-  const { products, customers, invoices, ledgerEntries, expenses, openingPayable } = useErpStore();
+  const {
+    products,
+    customers,
+    suppliers,
+    invoices,
+    ledgerEntries,
+    expenses,
+    openingPayable,
+    operatorRole,
+  } = useErpStore();
   const [subTab, setSubTab] = useState<'overview' | 'forecast' | 'customers'>('overview');
   const [rangeMode, setRangeMode] = useState<'monthly' | 'daily' | 'custom'>('monthly');
   const [startDate, setStartDate] = useState('2026-11-01');
   const [endDate, setEndDate] = useState('2026-11-30');
+  const [exportingExcel, setExportingExcel] = useState(false);
+
+  const vendorPayable = useMemo(
+    () => suppliers.reduce((s, v) => s + Math.max(0, v.totalBilled - v.totalPaid), 0),
+    [suppliers]
+  );
 
   const summary = useMemo(
     () =>
@@ -34,9 +50,9 @@ export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = (
         customers,
         ledgerEntries,
         expenses,
-        openingPayable,
+        openingPayable: openingPayable + vendorPayable,
       }),
-    [invoices, products, customers, ledgerEntries, expenses, openingPayable]
+    [invoices, products, customers, ledgerEntries, expenses, openingPayable, vendorPayable]
   );
 
   const customerProfits = useMemo(
@@ -81,6 +97,27 @@ export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = (
     onShowToast('Exported radiator-erp-monthly-summary.csv');
   };
 
+  const handleExportExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const { exportErpWorkbookExcel } = await import('../utils/exportExcel');
+      await exportErpWorkbookExcel({
+        products,
+        customers,
+        suppliers,
+        invoices,
+        ledgerEntries,
+        expenses,
+        openingPayable,
+      });
+      onShowToast('Exported formatted 4-sheet Excel workbook (.xlsx)');
+    } catch {
+      onShowToast('Excel export failed — try CSV export');
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -95,14 +132,33 @@ export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = (
           ]}
         />
 
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press shadow-[var(--shadow-pill)]"
-        >
-          <DownloadSimple size={14} />
-          <span>Export Summary CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            Role: {operatorRole.replace('_', ' ')}
+          </span>
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exportingExcel || operatorRole === 'billing_clerk'}
+            title={
+              operatorRole === 'billing_clerk'
+                ? 'Restricted to Manager or Owner role'
+                : 'Export formatted 4-sheet .xlsx workbook'
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold cursor-pointer btn-press shadow-[var(--shadow-pill)] disabled:opacity-50"
+          >
+            <DownloadSimple size={14} weight="bold" />
+            <span>{exportingExcel ? 'Exporting...' : 'Export Excel (.xlsx)'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12px] font-medium cursor-pointer btn-press shadow-[var(--shadow-pill)]"
+          >
+            <DownloadSimple size={14} />
+            <span>CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 KPI Cards */}
@@ -170,6 +226,9 @@ export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = (
               </div>
             </div>
             <RevenueCostSpline data={YEARLY_REVENUE_SERIES} height={225} maxY={1400} defaultHoverIndex={4} />
+            <div className="mt-4 pt-3.5 border-t border-[var(--border-subtle)]">
+              <DispatchActivityHeatmap invoices={invoices} />
+            </div>
           </section>
 
           <section className="lg:col-span-4 cadra-card p-5 flex flex-col justify-between">

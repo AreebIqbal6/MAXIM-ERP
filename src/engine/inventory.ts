@@ -20,9 +20,12 @@ export interface GodamValuation {
 }
 
 const CATEGORY_COLORS: Record<ProductCategory, string> = {
-  Radiator: '#5882b8',
-  Tank: '#6d918c',
-  'Hose Pipe': '#cb5f44',
+  Radiator: '#0f2a4d',
+  Tank: '#0d7a4e',
+  'Hose Pipe': '#b45309',
+  'Heat Exchanger': '#c62828',
+  'Oil Cooler': '#1e4f8a',
+  'Condenser Coil': '#6b7280',
 };
 
 /**
@@ -42,6 +45,9 @@ export function getStockValuation(products: Product[]): {
     Radiator: { amount: 0, units: 0 },
     Tank: { amount: 0, units: 0 },
     'Hose Pipe': { amount: 0, units: 0 },
+    'Heat Exchanger': { amount: 0, units: 0 },
+    'Oil Cooler': { amount: 0, units: 0 },
+    'Condenser Coil': { amount: 0, units: 0 },
   };
 
   const godamTotals: Record<GodamId, { amount: number; units: number; skus: number }> = {
@@ -72,15 +78,15 @@ export function getStockValuation(products: Product[]): {
     }
   }
 
-  const byCategory: CategoryValuation[] = (Object.keys(catTotals) as ProductCategory[]).map(
-    (category) => ({
+  const byCategory: CategoryValuation[] = (Object.keys(catTotals) as ProductCategory[])
+    .filter((category) => catTotals[category].units > 0 || catTotals[category].amount > 0)
+    .map((category) => ({
       category,
       amount: catTotals[category].amount,
       units: catTotals[category].units,
       pct: totalAmount > 0 ? Math.round((catTotals[category].amount / totalAmount) * 100) : 0,
       color: CATEGORY_COLORS[category],
-    })
-  );
+    }));
 
   const byGodam: GodamValuation[] = GODAM_IDS.map((godam) => ({
     godam,

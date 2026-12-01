@@ -19,7 +19,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
   onNavigate,
   onShowToast,
 }) => {
-  const { products, transferStock } = useErpStore();
+  const { products, customers, invoices, transferStock } = useErpStore();
   const [query, setQuery] = useState('');
   const [productId, setProductId] = useState(products[0]?.id ?? '');
   const [fromGodam, setFromGodam] = useState<GodamId>('G3');
@@ -40,13 +40,22 @@ export const AppModals: React.FC<AppModalsProps> = ({
     { label: 'New Invoice · Walking & Party Billing', sub: 'Multi-godam fallback & dual pc/kg units', nav: 'invoices' },
     { label: 'Godams G1–G5 & Stock Valuation', sub: 'Weighted avg cost, search & filter', nav: 'stock' },
     { label: 'Auto-Ledgers & Daily Receivable', sub: 'Naeem Quetta, Cash, Bank, Advance', nav: 'ledgers' },
-    { label: 'Cash Drawer & Expense Sheet', sub: 'Live drawer balance & factory vouchers', nav: 'cash' },
-    { label: 'Forecasting, Evaluation & Monthly Summary', sub: 'Customer-wise profit & hot products', nav: 'reporting' },
+    { label: 'Cash Drawer & Expense Sheet', sub: 'Live drawer balance & Shift Z-Report', nav: 'cash' },
+    { label: 'Forecasting, Evaluation & Monthly Summary', sub: 'Customer-wise profit, Excel & activity dots', nav: 'reporting' },
   ];
 
-  const matchingProducts = query.trim()
+  const qLower = query.trim().toLowerCase();
+  const matchingProducts = qLower
     ? products.filter((p) =>
-        `${p.brand} ${p.name} ${p.size} ${p.category}`.toLowerCase().includes(query.toLowerCase())
+        `${p.sku} ${p.brand} ${p.name} ${p.size} ${p.category}`.toLowerCase().includes(qLower)
+      )
+    : [];
+  const matchingCustomers = qLower
+    ? customers.filter((c) => `${c.name} ${c.city} ${c.phone ?? ''}`.toLowerCase().includes(qLower))
+    : [];
+  const matchingInvoices = qLower
+    ? invoices.filter((inv) =>
+        `${inv.id} ${inv.customerName} ${inv.date}`.toLowerCase().includes(qLower)
       )
     : [];
 
@@ -102,6 +111,48 @@ export const AppModals: React.FC<AppModalsProps> = ({
                     </div>
                   </div>
                   <span className="text-[11px] font-semibold text-[var(--accent-blue)]">Stock</span>
+                </button>
+              ))}
+
+              {matchingCustomers.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    onNavigate('ledgers');
+                    onClose();
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer flex justify-between items-center text-[12.5px]"
+                >
+                  <div>
+                    <div className="font-semibold text-[var(--text-primary)]">{c.name}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {c.city} {c.phone ? `· ${c.phone}` : ''}
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[var(--accent-emerald)]">Ledger</span>
+                </button>
+              ))}
+
+              {matchingInvoices.map((inv) => (
+                <button
+                  key={inv.id}
+                  type="button"
+                  onClick={() => {
+                    onNavigate('invoices');
+                    onClose();
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--bg-surface-subtle)] cursor-pointer flex justify-between items-center text-[12.5px]"
+                >
+                  <div>
+                    <div className="font-semibold text-[var(--text-primary)]">
+                      {inv.id} · {inv.customerName}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {inv.date} · Rs {inv.subtotal.toLocaleString()}
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[var(--brand-crimson)]">Invoice</span>
                 </button>
               ))}
 

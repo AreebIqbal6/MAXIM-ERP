@@ -1,0 +1,165 @@
+import ExcelJS from 'exceljs';
+import type {
+  Customer,
+  ExpenseRecord,
+  Invoice,
+  LedgerEntry,
+  Product,
+  SupplierPayable,
+} from '../schemas/erpSchemas';
+import { getTotalStock } from '../engine/inventory';
+import { computeCustomerBalance } from '../engine/ledger';
+import { computeMonthlySummary } from '../engine/analytics';
+
+/**
+ * Generates and downloads a formatted multi-sheet Excel (.xlsx) ERP report.
+ * Dynamically imported only on user export click to keep mobile initial bundle small.
+ */
+export async function exportErpWorkbookExcel(input: {
+  products: Product[];
+  customers: Customer[];
+  suppliers: SupplierPayable[];
+  invoices: Invoice[];
+  ledgerEntries: LedgerEntry[];
+  expenses: ExpenseRecord[];
+  openingPayable: number;
+}): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Maxim Thermal Engineering ERP';
+  wb.created = new Date();
+
+  const summary = computeMonthlySummary({
+    invoices: input.invoices,
+    products: input.products,
+    customers: input.customers,
+    ledgerEntries: input.ledgerEntries,
+    expenses: input.expenses,
+    openingPayable: input.openingPayable,
+  });
+
+  // Sheet 1: Executive Summary
+  const wsSummary = wb.addWorksheet('Executive Summary');
+  wsSummary.columns = [
+    { header: 'Maxim Thermal Engineering — ERP Metric', key: 'metric', width: 42 },
+    { header: 'Amount (PKR)', key: 'value', width: 22 },
+  ];
+  wsSummary.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsSummary.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+
+  [
+    { metric: 'Total Sales Revenue', value: summary.revenue },
+    { metric: 'Gross Trading Profit', value: summary.grossProfit },
+    { metric: 'Operating & Factory Expenses', value: summary.expenses },
+    { metric: 'Net Monthly Profit', value: summary.netProfit },
+    { metric: 'Godam Stock Valuation (G1–G5)', value: summary.stockEvaluation },
+    { metric: 'Customer Receivables', value: summary.totalReceivables },
+    { metric: 'Supplier Payables', value: summary.totalPayables },
+  ].forEach((r) => wsSummary.addRow(r));
+
+  // Sheet 2: Inventory G1-G5
+  const wsStock = wb.addWorksheet('Godam Inventory');
+  wsStock.columns = [
+    { header: 'SKU', key: 'sku', width: 14 },
+    { header: 'Brand', key: 'brand', width: 14 },
+    { header: 'Item', key: 'name', width: 32 },
+    { header: 'Category', key: 'category', width: 16 },
+    { header: 'Unit', key: 'unitMode', width: 8 },
+    { header: 'Avg Cost', key: 'avgCost', width: 14 },
+    { header: 'Sell Rate', key: 'sellPrice', width: 14 },
+    { header: 'G1', key: 'g1', width: 8 },
+    { header: 'G2', key: 'g2', width: 8 },
+    { header: 'G3', key: 'g3', width: 8 },
+    { header: 'G4', key: 'g4', width: 8 },
+    { header: 'G5', key: 'g5', width: 8 },
+    { header: 'Total Stock', key: 'total', width: 12 },
+  ];
+  wsStock.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsStock.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC62828' } };
+  input.products.forEach((p) =>
+    wsStock.addRow({
+      sku: p.sku,
+      brand: p.brand,
+      name: p.name,
+      category: p.category,
+      unitMode: p.unitMode,
+      avgCost: p.avgCost,
+      sellPrice: p.sellPrice,
+      g1: p.stockByGodam.G1,
+      g2: p.stockByGodam.G2,
+      g3: p.stockByGodam.G3,
+      g4: p.stockByGodam.G4,
+      g5: p.stockByGodam.G5,
+      total: getTotalStock(p),
+    })
+  );
+
+  // Sheet 3: Invoices
+  const wsInv = wb.addWorksheet('Invoices');
+  wsInv.columns = [
+    { header: 'Invoice #', key: 'id', width: 14 },
+    { header: 'Date', key: 'date', width: 14 },
+    { header: 'Customer', key: 'customer', width: 26 },
+    { header: 'Method', key: 'method', width: 12 },
+    { header: 'Subtotal', key: 'subtotal', width: 16 },
+    { header: 'Paid', key: 'paid', width: 16 },
+    { header: 'Profit', key: 'profit', width: 16 },
+  ];
+  wsInv.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsInv.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+  input.invoices.forEach((inv) =>
+    wsInv.addRow({
+      id: inv.id,
+      date: inv.date,
+      customer: inv.customerName,
+      method: inv.paymentMethod,
+      subtotal: inv.subtotal,
+      paid: inv.paidAmount,
+      profit: inv.totalProfit,
+    })
+  );
+
+  // Sheet 4: Party & Vendor Balances
+  const wsLedgers = wb.addWorksheet('Ledgers');
+  wsLedgers.columns = [
+    { header: 'Type', key: 'type', width: 14 },
+    { header: 'Party / Vendor', key: 'name', width: 28 },
+    { header: 'City', key: 'city', width: 14 },
+    { header: 'Total Billed', key: 'billed', width: 16 },
+    { header: 'Total Paid', key: 'paid', width: 16 },
+    { header: 'Net Balance', key: 'balance', width: 16 },
+  ];
+  wsLedgers.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsLedgers.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+  input.customers.forEach((c) => {
+    const bal = computeCustomerBalance(c, input.ledgerEntries);
+    wsLedgers.addRow({
+      type: c.isWalking ? 'Walking' : 'Receivable',
+      name: c.name,
+      city: c.city,
+      billed: bal.totalBilled,
+      paid: bal.totalPaid,
+      balance: bal.netReceivable,
+    });
+  });
+  input.suppliers.forEach((s) => {
+    wsLedgers.addRow({
+      type: 'Payable',
+      name: s.vendorName,
+      city: s.city,
+      billed: s.totalBilled,
+      paid: s.totalPaid,
+      balance: Math.max(0, s.totalBilled - s.totalPaid),
+    });
+  });
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Maxim-Thermal-ERP-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

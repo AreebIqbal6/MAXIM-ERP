@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Info, Warehouse } from '@phosphor-icons/react';
+import { Check, Info, Truck, Warehouse } from '@phosphor-icons/react';
 import { GODAMS_META } from '../data/seedData';
 import { ProductCategory } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
@@ -7,8 +7,10 @@ import { SlidingTabs } from '../components/SlidingTabs';
 
 type GodamCategoryFilter = 'All' | ProductCategory;
 
-export const GodamsView: React.FC = () => {
-  const { products } = useErpStore();
+export const GodamsView: React.FC<{ onShowToast?: (msg: string) => void }> = ({
+  onShowToast,
+}) => {
+  const { products, inboundOrders, receiveInboundOrder } = useErpStore();
   const [filter, setFilter] = useState<GodamCategoryFilter>('All');
   const [hoveredBin, setHoveredBin] = useState<{ godam: string; idx: number; status: string } | null>(
     null
@@ -31,6 +33,7 @@ export const GodamsView: React.FC = () => {
             { id: 'Radiator', label: 'Radiators' },
             { id: 'Tank', label: 'Tanks (Kg)' },
             { id: 'Hose Pipe', label: 'Hose Pipe' },
+            { id: 'Heat Exchanger', label: 'Heat Exchangers' },
           ]}
         />
 
@@ -56,12 +59,16 @@ export const GodamsView: React.FC = () => {
             .filter((x) => x.units > 0)
             .sort((a, b) => b.value - a.value);
 
+          const godamInbounds = inboundOrders.filter(
+            (o) => o.targetGodam === gMeta.id && o.status === 'In Transit'
+          );
           const totalUnits = itemsInGodam.reduce((s, x) => s + x.units, 0);
           const totalValue = itemsInGodam.reduce((s, x) => s + x.value, 0);
           const usedBins = Math.min(gMeta.capacityBins, Math.max(itemsInGodam.length * 8, Math.round(totalUnits * 0.65)));
+          const inboundQty = godamInbounds.reduce((s, o) => s + o.qty, 0);
           const inboundBins = Math.min(
             Math.max(0, gMeta.capacityBins - usedBins),
-            itemsInGodam.some((item) => item.units <= 5) ? 2 : 1
+            inboundQty > 0 ? Math.max(2, Math.ceil(inboundQty / 5)) : 0
           );
           const inboundStart = Math.max(usedBins, gMeta.capacityBins - inboundBins - 4);
           const usedPct = Math.min(100, Math.round((usedBins / gMeta.capacityBins) * 100));
@@ -196,6 +203,41 @@ export const GodamsView: React.FC = () => {
                       )}
                     </div>
                   </div>
+
+                  {godamInbounds.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-[0.07em] text-[var(--accent-amber)] flex items-center gap-1">
+                        <Truck size={12} weight="bold" />
+                        <span>Inbound Shipments ({godamInbounds.length})</span>
+                      </div>
+                      {godamInbounds.map((inb) => (
+                        <div
+                          key={inb.id}
+                          className="flex items-center justify-between gap-2 text-[11px] p-2 rounded-xl bg-[var(--accent-amber)]/10 border border-[var(--accent-amber)]/25"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[var(--text-primary)] truncate">
+                              {inb.productLabel}
+                            </div>
+                            <div className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                              +{inb.qty} pcs · ETA {inb.etaDate}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = receiveInboundOrder(inb.id);
+                              onShowToast?.(res.ok ? res.message : res.error);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[var(--accent-emerald)] text-white text-[10.5px] font-semibold shrink-0 cursor-pointer btn-press"
+                          >
+                            <Check size={11} weight="bold" />
+                            <span>Receive</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </article>

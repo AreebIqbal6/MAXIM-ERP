@@ -15,8 +15,9 @@ import { useErpStore } from '../store/useErpStore';
 import { getStockValuation } from '../engine/inventory';
 import { computeCashDrawerSummary, computeCustomerBalance } from '../engine/ledger';
 import { computeMonthlySummary } from '../engine/analytics';
-import { YEARLY_REVENUE_SERIES } from '../data/seedData';
+import { YEARLY_REVENUE_SERIES, GODAMS_META } from '../data/seedData';
 import { CashFlowBars, RevenueCostSpline, Sparkline } from '../components/Charts';
+import { DispatchActivityHeatmap } from '../components/ActivityDotMatrix';
 import { SlidingTabs } from '../components/SlidingTabs';
 import { MainNavId } from '../components/TopNav';
 
@@ -29,7 +30,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onOpenTransfer,
 }) => {
-  const { products, customers, invoices, ledgerEntries, expenses, openingCash, openingBank, openingPayable } =
+  const { products, customers, suppliers, invoices, ledgerEntries, expenses, openingCash, openingBank, openingPayable } =
     useErpStore();
   const [chartMode, setChartMode] = useState<'revCost' | 'profit'>('revCost');
 
@@ -46,6 +47,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ),
     [customers, ledgerEntries]
   );
+  const vendorPayable = useMemo(
+    () => suppliers.reduce((s, v) => s + Math.max(0, v.totalBilled - v.totalPaid), 0),
+    [suppliers]
+  );
   const summary = useMemo(
     () =>
       computeMonthlySummary({
@@ -54,9 +59,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         customers,
         ledgerEntries,
         expenses,
-        openingPayable,
+        openingPayable: openingPayable + vendorPayable,
       }),
-    [invoices, products, customers, ledgerEntries, expenses, openingPayable]
+    [invoices, products, customers, ledgerEntries, expenses, openingPayable, vendorPayable]
   );
 
   const marginPct =
@@ -131,22 +136,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Godam Snapshot Bar */}
           <div className="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-2 pt-6">
-            {valuation.byGodam.map((g) => (
-              <button
-                key={g.godam}
-                type="button"
-                onClick={() => onNavigate('stock')}
-                className="text-left p-2.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
-              >
-                <div className="text-[10.5px] font-semibold text-[var(--text-muted)]">{g.godam}</div>
-                <div className="text-[14px] font-semibold text-[var(--text-primary)] tabular-nums">
-                  {g.units} pcs
-                </div>
-                <div className="text-[10px] text-[var(--text-muted)] tabular-nums truncate">
-                  Rs {(g.amount / 1000).toFixed(0)}k
-                </div>
-              </button>
-            ))}
+            {valuation.byGodam.map((g) => {
+              const meta = GODAMS_META.find((m) => m.id === g.godam);
+              const shortLoc = meta?.name.split('·')[1]?.trim() ?? g.godam;
+              return (
+                <button
+                  key={g.godam}
+                  type="button"
+                  onClick={() => onNavigate('stock')}
+                  className="text-left p-2.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-1 text-[10.5px] font-semibold text-[var(--text-muted)]">
+                    <span>{g.godam}</span>
+                    <span className="truncate font-normal text-[9.5px] opacity-80">{shortLoc}</span>
+                  </div>
+                  <div className="text-[14px] font-semibold text-[var(--text-primary)] tabular-nums mt-0.5">
+                    {g.units} pcs
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)] tabular-nums truncate">
+                    Rs {(g.amount / 1000).toFixed(0)}k
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 
@@ -276,6 +288,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             />
           </div>
           <RevenueCostSpline data={chartSeries} height={195} maxY={1400} />
+          <div className="mt-4 pt-3.5 border-t border-[var(--border-subtle)]">
+            <DispatchActivityHeatmap invoices={invoices} />
+          </div>
         </section>
 
         <section className="lg:col-span-4 cadra-card p-5 flex flex-col justify-between">

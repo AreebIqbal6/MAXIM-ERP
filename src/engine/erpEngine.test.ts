@@ -30,6 +30,8 @@ import {
   generateInvoiceWhatsAppText,
 } from '../utils/whatsapp';
 import { idbGet, idbSet } from '../utils/idbStorage';
+import { clearSyncQueue, enqueueSyncMutation, getPendingSyncQueue } from '../utils/safeSync';
+import { useErpStore } from '../store/useErpStore';
 
 const sampleProduct: Product = {
   id: 'p-king-4r',
@@ -326,5 +328,48 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     await idbSet('test_erp_key', { count: 42 });
     const loaded = await idbGet('test_erp_key', { count: 0 });
     expect(loaded.count).toBe(42);
+  });
+
+  it('queues offline mutations cleanly and supports product creation, shift Z-report & supplier settlement', async () => {
+    await clearSyncQueue();
+    const qLen = await enqueueSyncMutation('INVOICE', 'INV-TEST', { subtotal: 1000 });
+    expect(qLen).toBe(1);
+    const queue = await getPendingSyncQueue();
+    expect(queue[0].summary).toBe('INV-TEST');
+    await clearSyncQueue();
+
+    const store = useErpStore.getState();
+    const addRes = store.addProduct({
+      sku: 'MX-COIL-99',
+      brand: 'Maxim',
+      name: 'Copper Finned Condenser Coil',
+      category: 'Condenser Coil',
+      size: '30x30',
+      unitMode: 'pc',
+      avgCost: 34000,
+      sellPrice: 42000,
+      kgPerPc: 18,
+      reorderPoint: 4,
+      initialGodam: 'G3',
+      initialQty: 6,
+    });
+    expect(addRes.ok).toBe(true);
+
+    const supRes = store.recordSupplierPayment({
+      supplierId: 'sup-brass',
+      amount: 15000,
+      method: 'Bank',
+      date: '2026-11-30',
+      note: 'IBFT #442',
+    });
+    expect(supRes.ok).toBe(true);
+
+    const shiftRes = store.recordShiftClosing({
+      operatorName: 'Counter Lead',
+      countedCash: 378000,
+      date: '2026-11-30',
+      note: 'Shift close test',
+    });
+    expect(shiftRes.ok).toBe(true);
   });
 });

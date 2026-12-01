@@ -427,7 +427,8 @@ export const InvoiceView: React.FC<{ onShowToast: (msg: string) => void }> = ({
 
         <div className="divide-y divide-[var(--border-subtle)] max-h-[520px] overflow-y-auto">
           {invoices.map((inv) => {
-            const waUrl = buildWhatsAppUrl(generateInvoiceWhatsAppText(inv));
+            const billCust = customers.find((c) => c.id === inv.customerId);
+            const waUrl = buildWhatsAppUrl(generateInvoiceWhatsAppText(inv), billCust?.phone);
             return (
               <div key={inv.id} className="py-3 space-y-1.5 text-[12px]">
                 <div className="flex items-center justify-between gap-2">
@@ -474,6 +475,11 @@ export const InvoiceView: React.FC<{ onShowToast: (msg: string) => void }> = ({
 
       <ReceiptModal
         invoice={activeReceipt}
+        customerPhone={
+          activeReceipt
+            ? customers.find((x) => x.id === activeReceipt.customerId)?.phone
+            : undefined
+        }
         netLedgerDue={
           activeReceipt
             ? (() => {

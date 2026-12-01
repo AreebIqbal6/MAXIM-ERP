@@ -77,44 +77,46 @@ export function SlidingTabs<T extends string>({
   );
 
   return (
-    <div
-      ref={boxRef}
-      role="tablist"
-      className={`relative inline-flex items-center rounded-full select-none overflow-x-auto no-scrollbar max-w-full ${trackClass} ${className}`}
-    >
-      {items.map((item) => {
-        const isActive = item.id === activeId;
-        return (
-          <button
-            key={item.id}
-            ref={(el) => {
-              btnRefs.current[item.id] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onChange(item.id)}
-            className={`relative z-[1] rounded-full font-medium cursor-pointer transition-colors duration-150 ${itemPadding} ${
-              isActive
-                ? 'text-transparent'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            {renderContent(item)}
-          </button>
-        );
-      })}
-
+    <div className={`max-w-full overflow-x-auto no-scrollbar rounded-full ${className}`}>
       <div
-        ref={pillRef}
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 z-[2] inline-flex items-center rounded-full p-1 ${pillLayerClass}`}
+        ref={boxRef}
+        role="tablist"
+        className={`relative inline-flex items-center rounded-full select-none w-max ${trackClass}`}
       >
-        {items.map((item) => (
-          <div key={item.id} className={`rounded-full font-medium shrink-0 ${itemPadding}`}>
-            {renderContent(item)}
-          </div>
-        ))}
+        {items.map((item) => {
+          const isActive = item.id === activeId;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                btnRefs.current[item.id] = el;
+              }}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onChange(item.id)}
+              className={`relative z-[1] rounded-full font-medium cursor-pointer transition-colors duration-150 whitespace-nowrap ${itemPadding} ${
+                isActive
+                  ? 'text-transparent'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {renderContent(item)}
+            </button>
+          );
+        })}
+
+        <div
+          ref={pillRef}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 z-[2] inline-flex items-center rounded-full p-1 ${pillLayerClass}`}
+        >
+          {items.map((item) => (
+            <div key={item.id} className={`rounded-full font-semibold shrink-0 ${itemPadding}`}>
+              {renderContent(item)}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

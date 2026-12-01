@@ -8,10 +8,17 @@ import {
   Plus,
   Warning,
 } from '@phosphor-icons/react';
-import { GODAM_IDS, GodamId, ProductCategory } from '../schemas/erpSchemas';
+import {
+  GODAM_IDS,
+  GodamId,
+  PRODUCT_CATEGORIES,
+  ProductCategory,
+  UnitMode,
+} from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { filterProducts, getStockValuation, getTotalStock } from '../engine/inventory';
 import { GodamsView } from './GodamsView';
+import { GodamFiveDotStrip } from '../components/ActivityDotMatrix';
 import { SlidingTabs } from '../components/SlidingTabs';
 
 interface InventoryViewProps {
@@ -23,8 +30,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onOpenTransfer,
   onShowToast,
 }) => {
-  const { products, addStockIntake } = useErpStore();
-  const [subTab, setSubTab] = useState<'stock' | 'godams' | 'intake'>('stock');
+  const { products, addStockIntake, addProduct } = useErpStore();
+  const [subTab, setSubTab] = useState<'stock' | 'godams' | 'intake' | 'new-sku'>('stock');
+
+  // New Product form state
+  const [sku, setSku] = useState('');
+  const [brand, setBrand] = useState('Maxim');
+  const [prodName, setProdName] = useState('');
+  const [prodCategory, setProdCategory] = useState<ProductCategory>('Radiator');
+  const [prodSize, setProdSize] = useState('');
+  const [prodRows, setProdRows] = useState('4 Row');
+  const [prodUnit, setProdUnit] = useState<UnitMode>('pc');
+  const [prodCost, setProdCost] = useState('45000');
+  const [prodSell, setProdSell] = useState('52000');
+  const [prodKgPerPc, setProdKgPerPc] = useState('12');
+  const [prodGodam, setProdGodam] = useState<GodamId>('G1');
+  const [prodQty, setProdQty] = useState('5');
 
   // Filter criteria (Brand Name, Size, Categories, Godam)
   const [search, setSearch] = useState('');
@@ -78,6 +99,34 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
   };
 
+  const handleNewSkuSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = addProduct({
+      sku,
+      brand,
+      name: prodName,
+      category: prodCategory,
+      size: prodSize,
+      rows: prodRows,
+      unitMode: prodUnit,
+      avgCost: Number(prodCost),
+      sellPrice: Number(prodSell),
+      kgPerPc: Number(prodKgPerPc) || 1,
+      reorderPoint: 4,
+      initialGodam: prodGodam,
+      initialQty: Number(prodQty) || 0,
+    });
+    if (res.ok) {
+      onShowToast(res.message);
+      setSku('');
+      setProdName('');
+      setProdSize('');
+      setSubTab('stock');
+    } else {
+      onShowToast(res.error);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -88,7 +137,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           items={[
             { id: 'stock', label: 'Stock & Valuation' },
             { id: 'godams', label: 'Godams (G1–G5)' },
-            { id: 'intake', label: 'Purchase Intake (Avg Cost)' },
+            { id: 'intake', label: 'Purchase Intake' },
+            { id: 'new-sku', label: '+ New SKU' },
           ]}
         />
 
@@ -112,7 +162,155 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       </div>
 
-      {subTab === 'godams' && <GodamsView />}
+      {subTab === 'godams' && <GodamsView onShowToast={onShowToast} />}
+
+      {subTab === 'new-sku' && (
+        <form onSubmit={handleNewSkuSubmit} className="cadra-card p-6 max-w-2xl space-y-4">
+          <div>
+            <h2 className="maxim-bar text-[16px] font-bold text-[var(--text-primary)]">
+              Add New Radiator / Exchanger / Tank SKU
+            </h2>
+            <p className="text-[12px] text-[var(--text-muted)] m-0 mt-1">
+              Supports all Maxim Thermal divisions with dual pc/kg billing and initial G1–G5 allocation.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12.5px]">
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">SKU Code</span>
+              <input
+                type="text"
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                placeholder="MX-RAD-30"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Brand / Make</span>
+              <input
+                type="text"
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Category</span>
+              <select
+                value={prodCategory}
+                onChange={(e) => setProdCategory(e.target.value as ProductCategory)}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              >
+                {PRODUCT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label className="sm:col-span-2 block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Product Name</span>
+              <input
+                type="text"
+                value={prodName}
+                onChange={(e) => setProdName(e.target.value)}
+                placeholder="e.g. CAT 3516 Heavy Remote Radiator"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Size / Spec</span>
+              <input
+                type="text"
+                value={prodSize}
+                onChange={(e) => setProdSize(e.target.value)}
+                placeholder='e.g. 28" 5x28'
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Row / Spec</span>
+              <input
+                type="text"
+                value={prodRows}
+                onChange={(e) => setProdRows(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Billing Unit</span>
+              <select
+                value={prodUnit}
+                onChange={(e) => setProdUnit(e.target.value as UnitMode)}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              >
+                <option value="pc">Per Piece (pc)</option>
+                <option value="kg">Per Kilogram (kg)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Kg per Pc</span>
+              <input
+                type="number"
+                step="0.1"
+                value={prodKgPerPc}
+                onChange={(e) => setProdKgPerPc(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] tabular-nums"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Opening Cost (Rs)</span>
+              <input
+                type="number"
+                value={prodCost}
+                onChange={(e) => setProdCost(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] tabular-nums"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Sell Rate (Rs)</span>
+              <input
+                type="number"
+                value={prodSell}
+                onChange={(e) => setProdSell(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] tabular-nums"
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Initial Godam · Qty</span>
+              <div className="flex gap-1.5">
+                <select
+                  value={prodGodam}
+                  onChange={(e) => setProdGodam(e.target.value as GodamId)}
+                  className="px-2 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+                >
+                  {GODAM_IDS.map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+                <input
+                  type="number"
+                  min={0}
+                  value={prodQty}
+                  onChange={(e) => setProdQty(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] tabular-nums"
+                />
+              </div>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setSubTab('stock')}
+              className="px-4 py-2 rounded-full border border-[var(--border-subtle)] text-[12px] font-medium text-[var(--text-secondary)] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold cursor-pointer btn-press shadow-xs"
+            >
+              Save SKU to Catalog
+            </button>
+          </div>
+        </form>
+      )}
 
       {subTab === 'intake' && (
         <form onSubmit={handleIntakeSubmit} className="cadra-card p-6 max-w-2xl space-y-4">
@@ -325,9 +523,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 className="px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
               >
                 <option value="All">Category: All</option>
-                <option value="Radiator">Radiator</option>
-                <option value="Tank">Tank</option>
-                <option value="Hose Pipe">Hose Pipe</option>
+                {PRODUCT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
               </select>
 
               <select
@@ -358,7 +558,56 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </select>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden space-y-2.5">
+              {filteredProducts.map((p) => {
+                const total = getTotalStock(p);
+                const isLow = total <= p.reorderPoint;
+                return (
+                  <article
+                    key={p.id}
+                    className="p-3.5 rounded-2xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2 text-[12px]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-[var(--text-primary)]">
+                          {p.brand} · {p.name}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {p.sku} · {p.category} · {p.size}
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 tabular-nums ${
+                          isLow
+                            ? 'bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]'
+                            : 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
+                        }`}
+                      >
+                        {total} pcs
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] tabular-nums">
+                      <span className="text-[var(--text-muted)]">
+                        Avg Rs <strong className="text-[var(--text-primary)]">{p.avgCost.toLocaleString()}</strong>
+                      </span>
+                      <span className="font-semibold text-[var(--accent-emerald)]">
+                        Sell Rs {p.sellPrice.toLocaleString()}/{p.unitMode}
+                      </span>
+                    </div>
+                    <GodamFiveDotStrip product={p} />
+                  </article>
+                );
+              })}
+              {filteredProducts.length === 0 && (
+                <div className="py-6 text-center text-[12px] text-[var(--text-muted)]">
+                  No products match the selected filter.
+                </div>
+              )}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-[12px]">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">
@@ -366,11 +615,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <th className="py-2.5 pr-3">Category · Size</th>
                     <th className="py-2.5 pr-2 text-right">Avg Cost</th>
                     <th className="py-2.5 pr-2 text-right">Sell Rate</th>
-                    {GODAM_IDS.map((g) => (
-                      <th key={g} className="py-2.5 px-2 text-center">
-                        {g}
-                      </th>
-                    ))}
+                    <th className="py-2.5 px-3">G1–G5 Bay Dots</th>
                     <th className="py-2.5 pl-2 text-right">Total</th>
                   </tr>
                 </thead>
@@ -398,19 +643,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         <td className="py-3 pr-2 text-right font-semibold text-[var(--accent-emerald)]">
                           Rs {p.sellPrice.toLocaleString()}
                         </td>
-                        {GODAM_IDS.map((g) => (
-                          <td key={g} className="py-3 px-2 text-center">
-                            <span
-                              className={`inline-block min-w-[26px] px-1.5 py-0.5 rounded-md text-[11px] font-medium ${
-                                p.stockByGodam[g] > 0
-                                  ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
-                                  : 'text-[var(--text-muted)] opacity-50'
-                              }`}
-                            >
-                              {p.stockByGodam[g]}
-                            </span>
-                          </td>
-                        ))}
+                        <td className="py-3 px-3">
+                          <GodamFiveDotStrip product={p} />
+                        </td>
                         <td className="py-3 pl-2 text-right">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
@@ -427,7 +662,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   })}
                   {filteredProducts.length === 0 && (
                     <tr>
-                      <td colSpan={10} className="py-8 text-center text-[var(--text-muted)]">
+                      <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
                         No products match the selected Brand, Size, Category, or Godam filter.
                       </td>
                     </tr>

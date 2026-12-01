@@ -54,6 +54,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('node_modules/exceljs')) {
+            return 'export-excel';
+          }
           if (
             id.includes('node_modules/jspdf') ||
             id.includes('node_modules/html-to-image') ||

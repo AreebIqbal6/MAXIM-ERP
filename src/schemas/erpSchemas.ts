@@ -3,15 +3,41 @@ import { z } from 'zod';
 export const GODAM_IDS = ['G1', 'G2', 'G3', 'G4', 'G5'] as const;
 export type GodamId = (typeof GODAM_IDS)[number];
 
-export const PRODUCT_CATEGORIES = ['Radiator', 'Tank', 'Hose Pipe'] as const;
+export const PRODUCT_CATEGORIES = [
+  'Radiator',
+  'Tank',
+  'Hose Pipe',
+  'Heat Exchanger',
+  'Oil Cooler',
+  'Condenser Coil',
+] as const;
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 
 export const UNIT_MODES = ['pc', 'kg'] as const;
 export type UnitMode = (typeof UNIT_MODES)[number];
 
+export const OPERATOR_ROLES = ['owner', 'manager', 'billing_clerk', 'godam_keeper'] as const;
+export type OperatorRole = (typeof OPERATOR_ROLES)[number];
+
 export const GodamIdSchema = z.enum(GODAM_IDS);
 export const ProductCategorySchema = z.enum(PRODUCT_CATEGORIES);
 export const UnitModeSchema = z.enum(UNIT_MODES);
+
+export const CreateProductSchema = z.object({
+  sku: z.string().trim().min(2, 'Enter SKU code').max(32),
+  brand: z.string().trim().min(2, 'Enter Brand / Make').max(40),
+  name: z.string().trim().min(2, 'Enter Product name').max(100),
+  category: ProductCategorySchema,
+  size: z.string().trim().min(1, 'Enter Size / Spec').max(40),
+  rows: z.string().trim().max(24).optional(),
+  unitMode: UnitModeSchema,
+  avgCost: z.number().nonnegative().max(10000000),
+  sellPrice: z.number().positive('Sell rate must be positive').max(10000000),
+  kgPerPc: z.number().positive().max(5000),
+  reorderPoint: z.number().int().nonnegative().max(10000),
+  initialGodam: GodamIdSchema,
+  initialQty: z.number().int().nonnegative().max(100000),
+});
 
 export const StockIntakeSchema = z.object({
   productId: z.string().min(1, 'Select a product'),
@@ -59,12 +85,33 @@ export const PaymentEntrySchema = z.object({
   note: z.string().trim().max(160),
 });
 
+export const SupplierPaymentSchema = z.object({
+  supplierId: z.string().min(1, 'Select a supplier'),
+  amount: z.number().positive('Amount must be greater than 0').max(1000000000),
+  method: z.enum(['Cash', 'Bank']),
+  date: z.string().min(1),
+  note: z.string().trim().max(160),
+});
+
 export const ExpenseEntrySchema = z.object({
   title: z.string().trim().min(2, 'Enter expense description').max(100),
-  category: z.enum(['Factory Labor', 'Electricity & Fuel', 'Freight & Cartage', 'Materials & Consumables', 'Rent & Overhead']),
+  category: z.enum([
+    'Factory Labor',
+    'Electricity & Fuel',
+    'Freight & Cartage',
+    'Materials & Consumables',
+    'Rent & Overhead',
+  ]),
   amount: z.number().positive('Amount must be greater than 0').max(100000000),
   method: z.enum(['Cash', 'Bank']),
   date: z.string().min(1),
+});
+
+export const ShiftClosingSchema = z.object({
+  operatorName: z.string().trim().min(2, 'Enter operator name').max(60),
+  countedCash: z.number().nonnegative('Counted cash cannot be negative').max(1000000000),
+  date: z.string().min(1),
+  note: z.string().trim().max(160),
 });
 
 export const OpeningBalanceSchema = z.object({
@@ -103,8 +150,41 @@ export interface Customer {
   id: string;
   name: string;
   city: string;
+  phone?: string;
   isWalking: boolean;
   openingReceivable: number;
+}
+
+export interface SupplierPayable {
+  id: string;
+  vendorName: string;
+  city: string;
+  phone?: string;
+  totalBilled: number;
+  totalPaid: number;
+  note: string;
+}
+
+export interface InboundOrder {
+  id: string;
+  productId: string;
+  productLabel: string;
+  targetGodam: GodamId;
+  qty: number;
+  unitCost: number;
+  etaDate: string;
+  status: 'In Transit' | 'Received';
+}
+
+export interface ShiftClosing {
+  id: string;
+  date: string;
+  operatorName: string;
+  expectedCash: number;
+  countedCash: number;
+  variance: number;
+  bankTotal: number;
+  note: string;
 }
 
 export interface InvoiceLine {
@@ -152,7 +232,12 @@ export interface ExpenseRecord {
   id: string;
   date: string;
   title: string;
-  category: 'Factory Labor' | 'Electricity & Fuel' | 'Freight & Cartage' | 'Materials & Consumables' | 'Rent & Overhead';
+  category:
+    | 'Factory Labor'
+    | 'Electricity & Fuel'
+    | 'Freight & Cartage'
+    | 'Materials & Consumables'
+    | 'Rent & Overhead';
   amount: number;
   method: 'Cash' | 'Bank';
 }

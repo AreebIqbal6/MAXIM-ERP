@@ -11,6 +11,7 @@ import { buildWhatsAppUrl, generateInvoiceWhatsAppText } from '../utils/whatsapp
 
 interface ReceiptModalProps {
   invoice: Invoice | null;
+  customerPhone?: string;
   previousLedgerBalance?: number;
   netLedgerDue?: number;
   onClose: () => void;
@@ -19,6 +20,7 @@ interface ReceiptModalProps {
 
 export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   invoice,
+  customerPhone,
   previousLedgerBalance = 0,
   netLedgerDue = 0,
   onClose,
@@ -56,7 +58,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     generateInvoiceWhatsAppText(invoice, {
       previousBalance: previousLedgerBalance,
       netBalanceDue: netLedgerDue,
-    })
+    }),
+    customerPhone
   );
 
   return (
