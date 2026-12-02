@@ -13,6 +13,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
+        navigateFallbackDenylist: [/^\/api\//],
       },
       includeAssets: [
         'brand/maxim-logo-cutout.png',

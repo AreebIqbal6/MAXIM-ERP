@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Plus, UserPlus, WhatsappLogo } from '@phosphor-icons/react';
+import { LedgerEntry } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { computeCustomerBalance, computeDailyReceivables } from '../engine/ledger';
 import { buildWhatsAppUrl, generateLedgerWhatsAppText } from '../utils/whatsapp';
 import { PartyPaymentDots } from '../components/ActivityDotMatrix';
+import { DataTable, ErpColumnDef } from '../components/DataTable';
 import { SlidingTabs } from '../components/SlidingTabs';
 
 export const LedgerView: React.FC<{
@@ -65,6 +67,54 @@ export const LedgerView: React.FC<{
       ? ledgerEntries.filter((e) => e.partyType !== 'Supplier')
       : ledgerEntries.filter((e) => e.partyId === selectedPartyId);
   }, [ledgerEntries, selectedPartyId, ledgerTab]);
+
+  const ledgerColumns = useMemo<ErpColumnDef<LedgerEntry>[]>(
+    () => [
+      {
+        accessorKey: 'date',
+        header: 'Date',
+        cell: ({ row }) => <span className="text-[var(--text-muted)]">{row.original.date}</span>,
+      },
+      {
+        accessorKey: 'partyName',
+        header: 'Party',
+        cell: ({ row }) => (
+          <div>
+            <div className="font-semibold text-[var(--text-primary)]">{row.original.partyName}</div>
+            <div className="text-[11px] text-[var(--text-muted)]">{row.original.note}</div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'entryType',
+        header: 'Type · Method',
+        cell: ({ row }) => (
+          <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-muted)] text-[10.5px] font-medium">
+            {row.original.entryType} · {row.original.method}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'debit',
+        header: 'Debit (Bill)',
+        cell: ({ row }) => (
+          <div className="text-right font-medium text-[var(--text-primary)]">
+            {row.original.debit > 0 ? `Rs ${row.original.debit.toLocaleString()}` : '—'}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'credit',
+        header: 'Credit (Paid)',
+        cell: ({ row }) => (
+          <div className="text-right font-semibold text-[var(--accent-emerald)]">
+            {row.original.credit > 0 ? `Rs ${row.original.credit.toLocaleString()}` : '—'}
+          </div>
+        ),
+      },
+    ],
+    []
+  );
 
   const handlePayment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -523,40 +573,13 @@ export const LedgerView: React.FC<{
             ))}
           </div>
 
-          <div className="hidden md:block overflow-x-auto max-h-[620px] overflow-y-auto">
-            <table className="w-full text-left border-collapse text-[12px]">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Party</th>
-                  <th className="py-2 pr-3">Type · Method</th>
-                  <th className="py-2 pr-3 text-right">Debit (Bill)</th>
-                  <th className="py-2 text-right">Credit (Paid)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
-                {visibleEntries.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-[var(--bg-surface-subtle)]">
-                    <td className="py-2.5 pr-3 text-[var(--text-muted)]">{entry.date}</td>
-                    <td className="py-2.5 pr-3">
-                      <div className="font-semibold text-[var(--text-primary)]">{entry.partyName}</div>
-                      <div className="text-[11px] text-[var(--text-muted)]">{entry.note}</div>
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface-muted)] text-[10.5px] font-medium">
-                        {entry.entryType} · {entry.method}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 text-right font-medium text-[var(--text-primary)]">
-                      {entry.debit > 0 ? `Rs ${entry.debit.toLocaleString()}` : '—'}
-                    </td>
-                    <td className="py-2.5 text-right font-semibold text-[var(--accent-emerald)]">
-                      {entry.credit > 0 ? `Rs ${entry.credit.toLocaleString()}` : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="hidden md:block">
+            <DataTable
+              data={visibleEntries}
+              columns={ledgerColumns}
+              pageSize={25}
+              emptyMessage="No ledger entries match the current party filter."
+            />
           </div>
         </section>
       </div>

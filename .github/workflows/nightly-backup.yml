@@ -1,0 +1,36 @@
+name: Nightly Neon Postgres Backup & Schema Check
+
+on:
+  schedule:
+    # Runs every day at 02:00 AM PKT (21:00 UTC)
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup-neon:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.DATABASE_URL != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Export compressed SQL snapshot
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          STAMP=$(date -u +%Y-%m-%d_%H%M)
+          mkdir -p backups
+          pg_dump "$DATABASE_URL" --no-owner --no-acl --clean --if-exists | gzip > "backups/maxim-erp-${STAMP}.sql.gz"
+          ls -lh backups/
+
+      - name: Upload 30-day GitHub Actions Backup Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: maxim-erp-postgres-backup-${{ github.run_id }}
+          path: backups/*.sql.gz
+          retention-days: 30

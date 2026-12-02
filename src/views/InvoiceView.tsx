@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bell,
   Check,
-  CheckCircle,
   CurrencyDollar,
   DownloadSimple,
   FilePdf,
@@ -16,7 +15,7 @@ import {
 import { GODAM_IDS, GodamId, Invoice, UnitMode } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { computeLineAmounts } from '../engine/costing';
-import { planGodamFulfillment } from '../engine/inventory';
+import { checkGodamStockAvailability } from '../engine/inventory';
 import { computeCustomerBalance } from '../engine/ledger';
 import { computeInvoiceAgingSummary } from '../engine/analytics';
 import { SlidingTabs } from '../components/SlidingTabs';
@@ -75,6 +74,7 @@ export const InvoiceView: React.FC<{
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Bank' | 'Credit'>('Cash');
   const [paidAmount, setPaidAmount] = useState('');
   const [date, setDate] = useState('2026-12-01');
+  const [dueDate, setDueDate] = useState('2026-12-15');
   const [lines, setLines] = useState<DraftLine[]>([
     {
       key: 'l-1',
@@ -122,7 +122,7 @@ export const InvoiceView: React.FC<{
     () =>
       lines.map((line) => {
         const prod = products.find((p) => p.id === line.productId);
-        const plan = prod ? planGodamFulfillment(prod, line.godam, line.qty) : null;
+        const availability = prod ? checkGodamStockAvailability(prod, line.godam, line.qty) : null;
         const amounts = computeLineAmounts({
           unitMode: line.unitMode,
           qty: line.qty,
@@ -130,9 +130,13 @@ export const InvoiceView: React.FC<{
           sellRate: line.sellRate,
           avgCost: prod?.avgCost ?? 0,
         });
-        return { line, prod, plan, amounts };
+        return { line, prod, availability, amounts };
       }),
     [lines, products]
+  );
+
+  const hasInsufficientGodamLine = lineCalculations.some(
+    (c) => c.availability && !c.availability.canFulfillFromSelected
   );
 
   const invoiceSubtotal = lineCalculations.reduce((s, r) => s + r.amounts.lineTotal, 0);
@@ -253,6 +257,7 @@ export const InvoiceView: React.FC<{
         selectedBuilderCustomer?.isWalking && paymentMethod === 'Credit' ? 'Cash' : paymentMethod,
       paidAmount: numericPaid,
       date,
+      dueDate: paymentMethod === 'Credit' ? dueDate : undefined,
       lines: lines.map((l) => ({
         productId: l.productId,
         godam: l.godam,
@@ -676,6 +681,11 @@ export const InvoiceView: React.FC<{
                     </div>
                     <div className="font-bold text-[var(--text-primary)] tabular-nums mt-0.5">
                       {selectedInvoice.date}
+                      {selectedInvoice.dueDate && (
+                        <span className="block text-[10px] font-medium text-[var(--accent-amber)]">
+                          Due: {selectedInvoice.dueDate}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div>
@@ -849,7 +859,7 @@ export const InvoiceView: React.FC<{
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--text-primary)]">
                 <Receipt size={16} />
-                <span>Create Invoice (Walking &amp; Party · Multi-Godam Fallback)</span>
+                <span>Create Invoice (Strict Godam Validation &amp; Dual-Unit)</span>
               </div>
               <button
                 type="button"
@@ -946,11 +956,25 @@ export const InvoiceView: React.FC<{
                   className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
                 />
               </label>
+
+              {paymentMethod === 'Credit' && !selectedBuilderCustomer?.isWalking && (
+                <label className="block">
+                  <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Agreed Due Date
+                  </span>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    min={date}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+                  />
+                </label>
+              )}
             </div>
 
             <div className="space-y-3">
-              {lineCalculations.map(({ line, prod, plan, amounts }) => {
-                const availInSelected = prod?.stockByGodam[line.godam] ?? 0;
+              {lineCalculations.map(({ line, prod, availability, amounts }) => {
                 return (
                   <div
                     key={line.key}
@@ -1095,19 +1119,78 @@ export const InvoiceView: React.FC<{
                       </div>
                     </div>
 
-                    {plan && !plan.canFulfill && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent-coral)]">
-                        <Warning size={13} weight="fill" />
-                        <span>Short by {plan.shortfall} pcs across all 5 godams (G1–G5).</span>
-                      </div>
-                    )}
-                    {plan && plan.canFulfill && plan.requiresFallback && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent-amber)]">
-                        <CheckCircle size={13} weight="fill" />
-                        <span>
-                          {line.godam} only has {availInSelected} pcs · Auto-splitting:{' '}
-                          {plan.slices.map((s) => `${s.godam} (${s.qty})`).join(' + ')}
-                        </span>
+                    {availability && !availability.canFulfillFromSelected && (
+                      <div className="p-2.5 rounded-xl bg-[var(--brand-crimson-soft)] border border-[var(--brand-crimson)]/35 space-y-2 text-[11.5px]">
+                        <div className="flex items-start gap-1.5 font-semibold text-[var(--brand-crimson)]">
+                          <Warning size={14} weight="fill" className="mt-0.5 shrink-0" />
+                          <span>
+                            Insufficient stock in {line.godam}: only {availability.availableInSelected} pcs available ({line.qty} requested, short by {availability.shortfall} pcs). Select another Godam below:
+                          </span>
+                        </div>
+                        {availability.alternateGodams.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1.5 pl-5">
+                            {availability.alternateGodams.map((alt) => (
+                              <button
+                                key={alt.godam}
+                                type="button"
+                                onClick={() => updateLine(line.key, { godam: alt.godam })}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer btn-press ${
+                                  alt.available >= line.qty
+                                    ? 'bg-[var(--brand-navy)] text-white'
+                                    : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)]'
+                                }`}
+                              >
+                                Switch to {alt.godam} ({alt.available} pcs)
+                              </button>
+                            ))}
+                            {availability.availableInSelected > 0 &&
+                              availability.alternateGodams[0] &&
+                              availability.alternateGodams[0].available >= availability.shortfall && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const alt = availability.alternateGodams[0];
+                                    const keepQty = availability.availableInSelected;
+                                    const remQty = line.qty - keepQty;
+                                    const ratioKeep = keepQty / line.qty;
+                                    setLines((prev) =>
+                                      prev.flatMap((l) =>
+                                        l.key === line.key
+                                          ? [
+                                              {
+                                                ...l,
+                                                qty: keepQty,
+                                                weightKg:
+                                                  l.unitMode === 'kg'
+                                                    ? Number((l.weightKg * ratioKeep).toFixed(2))
+                                                    : l.weightKg,
+                                              },
+                                              {
+                                                ...l,
+                                                key: `l-${Date.now()}-split`,
+                                                godam: alt.godam,
+                                                qty: remQty,
+                                                weightKg:
+                                                  l.unitMode === 'kg'
+                                                    ? Number((l.weightKg * (1 - ratioKeep)).toFixed(2))
+                                                    : l.weightKg,
+                                              },
+                                            ]
+                                          : [l]
+                                      )
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded-full bg-[var(--accent-emerald)] text-white text-[11px] font-semibold cursor-pointer btn-press"
+                                >
+                                  Split: {availability.availableInSelected} ({line.godam}) + {availability.shortfall} ({availability.alternateGodams[0].godam})
+                                </button>
+                              )}
+                          </div>
+                        ) : (
+                          <div className="pl-5 text-[11px] text-[var(--brand-crimson)]">
+                            Zero stock remaining across G1–G5 for this SKU. Reduce quantity or record a stock intake batch first.
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1146,8 +1229,9 @@ export const InvoiceView: React.FC<{
                 )}
                 <button
                   type="submit"
+                  disabled={hasInsufficientGodamLine}
                   title="Shortcut: Ctrl+Enter"
-                  className="px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12.5px] font-semibold cursor-pointer btn-press shadow-xs"
+                  className="px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[12.5px] font-semibold cursor-pointer btn-press shadow-xs"
                 >
                   Post Invoice [Ctrl+Enter]
                 </button>

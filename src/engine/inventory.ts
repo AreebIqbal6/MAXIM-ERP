@@ -102,6 +102,46 @@ export function getStockValuation(products: Product[]): {
   };
 }
 
+export interface AlternateGodamStock {
+  godam: GodamId;
+  available: number;
+}
+
+export interface GodamAvailabilityCheck {
+  canFulfillFromSelected: boolean;
+  availableInSelected: number;
+  shortfall: number;
+  alternateGodams: AlternateGodamStock[];
+  totalAcrossAllGodams: number;
+}
+
+/**
+ * Strictly checks stock inside selectedGodam without silent automatic splitting.
+ * Lists alternate Godams holding remaining inventory so the operator chooses explicitly.
+ */
+export function checkGodamStockAvailability(
+  product: Product,
+  selectedGodam: GodamId,
+  requestedQty: number
+): GodamAvailabilityCheck {
+  const safeReq = Math.max(0, requestedQty);
+  const availableInSelected = Math.max(0, product.stockByGodam[selectedGodam] || 0);
+  const shortfall = Math.max(0, safeReq - availableInSelected);
+  const alternateGodams: AlternateGodamStock[] = GODAM_IDS.filter(
+    (g) => g !== selectedGodam && (product.stockByGodam[g] || 0) > 0
+  )
+    .map((g) => ({ godam: g, available: product.stockByGodam[g] || 0 }))
+    .sort((a, b) => b.available - a.available);
+
+  return {
+    canFulfillFromSelected: availableInSelected >= safeReq,
+    availableInSelected,
+    shortfall,
+    alternateGodams,
+    totalAcrossAllGodams: getTotalStock(product),
+  };
+}
+
 export interface FulfillmentSlice {
   godam: GodamId;
   qty: number;

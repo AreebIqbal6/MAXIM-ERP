@@ -1,5 +1,7 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PillElement, slidePill } from '../ui';
+import { useErpStore } from '../store/useErpStore';
+import { computeInvoiceAgingSummary } from '../engine/analytics';
 import {
   Bell,
   BookOpen,
@@ -8,6 +10,7 @@ import {
   CheckCircle,
   CheckSquare,
   Coins,
+  Desktop,
   FileText,
   House,
   MagnifyingGlass,
@@ -52,6 +55,26 @@ export const TopNav: React.FC<TopNavProps> = ({
   onToggleTheme,
   onOpenSearch,
 }) => {
+  const {
+    deviceName,
+    ownerAlerts,
+    invoices,
+    customers,
+    ledgerEntries,
+    markAlertRead,
+    markAllAlertsRead,
+  } = useErpStore();
+
+  const unreadAlerts = useMemo(
+    () => ownerAlerts.filter((a) => !a.read),
+    [ownerAlerts]
+  );
+
+  const overdueCreditCount = useMemo(() => {
+    const aging = computeInvoiceAgingSummary({ invoices, customers, ledgerEntries });
+    return aging.overdueCount;
+  }, [invoices, customers, ledgerEntries]);
+
   const [notifOpen, setNotifOpen] = useState(false);
   const navBoxRef = useRef<HTMLDivElement>(null);
   const navPillRef = useRef<PillElement>(null);
@@ -220,26 +243,92 @@ export const TopNav: React.FC<TopNavProps> = ({
           className="relative w-9 h-9 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer btn-press"
         >
           <Bell size={17} />
-          {(lowStockCount > 0 || openReceivablesCount > 0 || pendingApprovalsCount > 0) && (
+          {(lowStockCount > 0 ||
+            openReceivablesCount > 0 ||
+            pendingApprovalsCount > 0 ||
+            unreadAlerts.length > 0 ||
+            overdueCreditCount > 0) && (
             <span className="absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full bg-[var(--brand-crimson)]" />
           )}
         </button>
 
         {notifOpen && (
-          <div className="absolute right-0 top-11 z-40 w-80 cadra-card p-3.5 shadow-[var(--shadow-tooltip)]">
+          <div className="absolute right-0 top-11 z-40 w-[22rem] cadra-card p-3.5 shadow-[var(--shadow-tooltip)]">
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
-              <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                Maxim Plant &amp; Ledger Alerts
-              </span>
-              <button
-                type="button"
-                onClick={() => setNotifOpen(false)}
-                className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                Close
-              </button>
+              <div>
+                <span className="text-[12.5px] font-semibold text-[var(--text-primary)] block">
+                  Owner Activity &amp; Plant Alerts
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
+                  <Desktop size={11} />
+                  Terminal: <strong className="text-[var(--text-primary)]">{deviceName}</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {unreadAlerts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllAlertsRead}
+                    className="text-[10.5px] font-semibold text-[var(--accent-blue)] hover:underline cursor-pointer"
+                  >
+                    Mark read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
-            <div className="space-y-2 text-[12px]">
+            <div className="space-y-1.5 text-[12px] max-h-80 overflow-y-auto pr-0.5">
+              {overdueCreditCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectNav('invoices');
+                    setNotifOpen(false);
+                  }}
+                  className="w-full text-left flex items-start gap-2.5 p-2 rounded-xl bg-[var(--brand-crimson-soft)]/60 hover:bg-[var(--brand-crimson-soft)] cursor-pointer"
+                >
+                  <Warning size={15} weight="fill" className="text-[var(--brand-crimson)] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="font-semibold text-[var(--brand-crimson)]">
+                      {overdueCreditCount} overdue credit bill{overdueCreditCount > 1 ? 's' : ''} past due
+                    </div>
+                    <div className="text-[10.5px] text-[var(--text-secondary)]">
+                      Decided payment time exceeded · Open Invoice Desk
+                    </div>
+                  </div>
+                </button>
+              )}
+
+              {ownerAlerts.slice(0, 5).map((al) => (
+                <div
+                  key={al.id}
+                  onClick={() => markAlertRead(al.id)}
+                  className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                    al.read
+                      ? 'bg-[var(--bg-surface-subtle)]/50 border-transparent opacity-70'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-semibold text-[11.5px] text-[var(--text-primary)] truncate">
+                      {al.title}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--brand-navy)]/10 dark:bg-white/10 text-[9px] font-bold text-[var(--text-secondary)] shrink-0">
+                      {al.deviceName}
+                    </span>
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)] truncate mt-0.5">
+                    {al.detail}
+                  </div>
+                </div>
+              ))}
+
               <button
                 type="button"
                 onClick={() => {

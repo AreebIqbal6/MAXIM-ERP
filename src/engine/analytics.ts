@@ -245,7 +245,8 @@ export function computeInvoiceAgingSummary(params: {
     let status: InvoiceAgingDetail['status'] = 'paid';
     if (balanceDue > 0) {
       totalUnpaid += balanceDue;
-      if (ageDays >= 3) {
+      const isOverdue = inv.dueDate ? referenceDate > inv.dueDate : ageDays >= 3;
+      if (isOverdue) {
         status = 'overdue';
         overdueAmount += balanceDue;
         overdueCount += 1;

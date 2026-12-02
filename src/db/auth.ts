@@ -1,0 +1,61 @@
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { getDb } from './index';
+import * as schema from './schema';
+
+let cachedAuth: ReturnType<typeof createAuthInstance> | null = null;
+
+function createAuthInstance() {
+  const db = getDb();
+  if (!db) return null;
+
+  const baseURL =
+    process.env.BETTER_AUTH_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:5173');
+
+  return betterAuth({
+    appName: 'Maxim Thermal Engineering ERP',
+    baseURL,
+    secret: process.env.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(db, {
+      provider: 'pg',
+      schema,
+    }),
+    emailAndPassword: {
+      enabled: true,
+    },
+    user: {
+      additionalFields: {
+        role: {
+          type: 'string',
+          required: false,
+          defaultValue: 'billing_clerk',
+        },
+      },
+    },
+    session: {
+      additionalFields: {
+        deviceName: {
+          type: 'string',
+          required: false,
+          defaultValue: 'Main Counter PC',
+        },
+      },
+    },
+    trustedOrigins: [
+      'http://localhost:5173',
+      'https://maximerp.vercel.app',
+      'https://radiatorfactoryerp.vercel.app',
+    ],
+  });
+}
+
+/**
+ * Returns initialized Better Auth handler when Neon Postgres is configured, or null in standalone local mode.
+ */
+export function getAuth() {
+  if (!cachedAuth) {
+    cachedAuth = createAuthInstance();
+  }
+  return cachedAuth;
+}

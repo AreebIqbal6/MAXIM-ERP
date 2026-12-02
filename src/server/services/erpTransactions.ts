@@ -1,0 +1,536 @@
+import { desc, eq, sql } from 'drizzle-orm';
+import type { ErpDatabase } from '../../db';
+import {
+  approvals,
+  customers,
+  deviceTerminals,
+  expenses,
+  godamStock,
+  inboundOrders,
+  invoiceLines,
+  invoices,
+  ledgerEntries,
+  openingSettings,
+  ownerAlerts,
+  products,
+  scheduleEvents,
+  shifts,
+  stockBatches,
+  suppliers,
+} from '../../db/schema';
+import { computeLineAmounts, computeWeightedAverageCost } from '../../engine/costing';
+import {
+  GODAM_IDS,
+  GodamId,
+  InvoiceLine,
+  OperatorRole,
+} from '../../schemas/erpSchemas';
+import { emitOwnerAlert } from '../middleware/deviceContext';
+
+export interface AlternateGodamAvailability {
+  godam: GodamId;
+  qty: number;
+}
+
+export type ServerActionError = {
+  ok: false;
+  status: 400 | 404 | 409;
+  error: string;
+  alternateGodams?: AlternateGodamAvailability[];
+};
+
+export async function fetchBootstrapSnapshot(db: ErpDatabase) {
+  const [
+    prodRows,
+    stockRows,
+    batchRows,
+    custRows,
+    supRows,
+    invRows,
+    invLineRows,
+    ledgerRows,
+    expenseRows,
+    shiftRows,
+    approvalRows,
+    inboundRows,
+    scheduleRows,
+    openingRows,
+    alertRows,
+    deviceRows,
+  ] = await Promise.all([
+    db.select().from(products),
+    db.select().from(godamStock),
+    db.select().from(stockBatches).orderBy(desc(stockBatches.createdAt)),
+    db.select().from(customers),
+    db.select().from(suppliers),
+    db.select().from(invoices).orderBy(desc(invoices.createdAt)),
+    db.select().from(invoiceLines),
+    db.select().from(ledgerEntries).orderBy(desc(ledgerEntries.createdAt)),
+    db.select().from(expenses).orderBy(desc(expenses.createdAt)),
+    db.select().from(shifts),
+    db.select().from(approvals),
+    db.select().from(inboundOrders),
+    db.select().from(scheduleEvents),
+    db.select().from(openingSettings).where(eq(openingSettings.id, 'default')),
+    db.select().from(ownerAlerts).orderBy(desc(ownerAlerts.createdAt)).limit(60),
+    db.select().from(deviceTerminals),
+  ]);
+
+  const hydratedProducts = prodRows.map((p) => {
+    const stockMap: Record<GodamId, number> = { G1: 0, G2: 0, G3: 0, G4: 0, G5: 0 };
+    for (const st of stockRows) {
+      if (st.productId === p.id && (GODAM_IDS as readonly string[]).includes(st.godamId)) {
+        stockMap[st.godamId as GodamId] = st.qty;
+      }
+    }
+    const batches = batchRows
+      .filter((b) => b.productId === p.id)
+      .map((b) => ({
+        id: b.id,
+        date: b.date,
+        godam: b.godamId as GodamId,
+        qty: b.qty,
+        unitCost: b.unitCost,
+      }));
+    return {
+      ...p,
+      rows: p.rows ?? undefined,
+      kgPerPc: Number(p.kgPerPc),
+      stockByGodam: stockMap,
+      batches,
+    };
+  });
+
+  const hydratedInvoices = invRows.map((inv) => ({
+    ...inv,
+    dueDate: inv.dueDate ?? undefined,
+    lines: invLineRows
+      .filter((l) => l.invoiceId === inv.id)
+      .map((l) => ({
+        productId: l.productId,
+        productName: l.productName,
+        brand: l.brand,
+        size: l.size,
+        godam: l.godamId as GodamId,
+        unitMode: l.unitMode as 'pc' | 'kg',
+        qty: l.qty,
+        weightKg: Number(l.weightKg),
+        sellRate: l.sellRate,
+        avgCostSnapshot: l.avgCostSnapshot,
+        lineTotal: l.lineTotal,
+        lineProfit: l.lineProfit,
+      })),
+  }));
+
+  const opening = openingRows[0] ?? {
+    openingCash: 185000,
+    openingBank: 420000,
+    openingPayable: 115000,
+    startDate: '2026-11-01',
+  };
+
+  return {
+    products: hydratedProducts,
+    customers: custRows,
+    suppliers: supRows,
+    invoices: hydratedInvoices,
+    ledgerEntries: ledgerRows,
+    expenses: expenseRows,
+    shifts: shiftRows,
+    approvals: approvalRows,
+    inboundOrders: inboundRows,
+    scheduleEvents: scheduleRows,
+    openingCash: opening.openingCash,
+    openingBank: opening.openingBank,
+    openingPayable: opening.openingPayable,
+    startDate: opening.startDate,
+    ownerAlerts: alertRows.map((a) => ({
+      ...a,
+      createdAt: a.createdAt.toISOString(),
+      refId: a.refId ?? undefined,
+    })),
+    deviceTerminals: deviceRows.map((d) => ({
+      ...d,
+      lastSeenAt: d.lastSeenAt.toISOString(),
+    })),
+  };
+}
+
+/**
+ * ACID Invoice Transaction:
+ * Strictly rejects if any line lacks stock in its selected Godam (returning alternate Godams),
+ * deducts locked Godam rows, writes Invoice + InvoiceLines + Ledger entries + Owner Device Alert.
+ */
+export async function txCreateInvoice(
+  db: ErpDatabase,
+  input: {
+    customerId: string;
+    paymentMethod: 'Cash' | 'Bank' | 'Credit';
+    paidAmount: number;
+    date: string;
+    dueDate?: string;
+    lines: {
+      productId: string;
+      godam: GodamId;
+      unitMode: 'pc' | 'kg';
+      qty: number;
+      weightKg: number;
+      sellRate: number;
+    }[];
+    deviceName: string;
+    actorRole: OperatorRole;
+    actorName: string;
+    idempotencyKey?: string;
+  }
+) {
+  return db.transaction(async (tx) => {
+    if (input.idempotencyKey) {
+      const existing = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.idempotencyKey, input.idempotencyKey));
+      if (existing[0]) {
+        return { ok: true as const, invoiceId: existing[0].id, deduplicated: true };
+      }
+    }
+
+    const [customer] = await tx
+      .select()
+      .from(customers)
+      .where(eq(customers.id, input.customerId));
+    if (!customer) {
+      return { ok: false as const, status: 404 as const, error: 'Customer not found' };
+    }
+
+    const builtLines: InvoiceLine[] = [];
+    const stagedStockDeductions: { stockRowId: string; newQty: number }[] = [];
+
+    for (const line of input.lines) {
+      const [prod] = await tx.select().from(products).where(eq(products.id, line.productId));
+      if (!prod) {
+        return { ok: false as const, status: 404 as const, error: 'Selected product not found' };
+      }
+
+      // Lock all godam rows for this product cleanly with FOR UPDATE
+      const stockResult = await tx.execute(
+        sql`SELECT id, godam_id, qty FROM godam_stock WHERE product_id = ${line.productId} FOR UPDATE`
+      );
+      const rows = stockResult.rows as { id: string; godam_id: string; qty: number }[];
+      const targetRow = rows.find((r) => r.godam_id === line.godam);
+      const avail = Number(targetRow?.qty ?? 0);
+
+      if (avail < line.qty || !targetRow) {
+        const alternateGodams: AlternateGodamAvailability[] = rows
+          .filter((r) => r.godam_id !== line.godam && Number(r.qty) > 0)
+          .map((r) => ({ godam: r.godam_id as GodamId, qty: Number(r.qty) }));
+        return {
+          ok: false as const,
+          status: 409 as const,
+          error: `Insufficient stock in ${line.godam} for ${prod.brand} ${prod.name}: requested ${line.qty}, available ${avail}.`,
+          alternateGodams,
+        };
+      }
+
+      stagedStockDeductions.push({ stockRowId: targetRow.id, newQty: avail - line.qty });
+
+      const amounts = computeLineAmounts({
+        unitMode: line.unitMode,
+        qty: line.qty,
+        weightKg: line.weightKg,
+        sellRate: line.sellRate,
+        avgCost: prod.avgCost,
+      });
+
+      builtLines.push({
+        productId: prod.id,
+        productName: prod.name,
+        brand: prod.brand,
+        size: prod.size,
+        godam: line.godam,
+        unitMode: line.unitMode,
+        qty: line.qty,
+        weightKg: line.weightKg,
+        sellRate: line.sellRate,
+        avgCostSnapshot: prod.avgCost,
+        lineTotal: amounts.lineTotal,
+        lineProfit: amounts.lineProfit,
+      });
+    }
+
+    const subtotal = builtLines.reduce((s, l) => s + l.lineTotal, 0);
+    const totalProfit = builtLines.reduce((s, l) => s + l.lineProfit, 0);
+    const effectivePaid =
+      customer.isWalking || input.paymentMethod !== 'Credit'
+        ? input.paymentMethod === 'Credit'
+          ? 0
+          : Math.min(subtotal, input.paidAmount > 0 ? input.paidAmount : subtotal)
+        : Math.min(subtotal, input.paidAmount);
+
+    if (customer.isWalking && effectivePaid < subtotal) {
+      return {
+        ok: false as const,
+        status: 400 as const,
+        error: 'Walking Customer bills require full Cash or Bank payment.',
+      };
+    }
+
+    for (const d of stagedStockDeductions) {
+      await tx
+        .update(godamStock)
+        .set({ qty: d.newQty, updatedAt: new Date() })
+        .where(eq(godamStock.id, d.stockRowId));
+    }
+
+    const countRows = await tx.execute(sql`SELECT COUNT(*)::int AS cnt FROM invoices`);
+    const nextNum = 1045 + Number((countRows.rows[0] as { cnt?: number })?.cnt ?? 0);
+    const invoiceId = `INV-${nextNum}`;
+
+    await tx.insert(invoices).values({
+      id: invoiceId,
+      date: input.date,
+      dueDate: input.paymentMethod === 'Credit' ? (input.dueDate ?? null) : null,
+      customerId: customer.id,
+      customerName: customer.name,
+      isWalking: customer.isWalking,
+      paymentMethod: input.paymentMethod,
+      paidAmount: effectivePaid,
+      subtotal,
+      totalProfit,
+      deviceName: input.deviceName,
+      idempotencyKey: input.idempotencyKey ?? null,
+    });
+
+    for (let i = 0; i < builtLines.length; i++) {
+      const l = builtLines[i];
+      await tx.insert(invoiceLines).values({
+        id: `${invoiceId}-L${i + 1}`,
+        invoiceId,
+        productId: l.productId,
+        productName: l.productName,
+        brand: l.brand,
+        size: l.size,
+        godamId: l.godam,
+        unitMode: l.unitMode,
+        qty: l.qty,
+        weightKg: String(l.weightKg),
+        sellRate: l.sellRate,
+        avgCostSnapshot: l.avgCostSnapshot,
+        lineTotal: l.lineTotal,
+        lineProfit: l.lineProfit,
+      });
+    }
+
+    await tx.insert(ledgerEntries).values({
+      id: `lg-${Date.now()}-b`,
+      date: input.date,
+      partyId: customer.id,
+      partyName: customer.name,
+      partyType: customer.isWalking ? 'Walking' : 'Customer',
+      entryType: 'Bill',
+      method: customer.isWalking ? (input.paymentMethod === 'Bank' ? 'Bank' : 'Cash') : 'Ledger',
+      debit: subtotal,
+      credit: 0,
+      note: `${invoiceId} · ${builtLines.map((l) => `${l.brand} (${l.godam})`).join(', ')}`,
+      deviceName: input.deviceName,
+    });
+
+    if (effectivePaid > 0) {
+      await tx.insert(ledgerEntries).values({
+        id: `lg-${Date.now()}-p`,
+        date: input.date,
+        partyId: customer.id,
+        partyName: customer.name,
+        partyType: customer.isWalking ? 'Walking' : 'Customer',
+        entryType: 'Payment',
+        method: input.paymentMethod === 'Bank' ? 'Bank' : 'Cash',
+        debit: 0,
+        credit: effectivePaid,
+        note: `${invoiceId} · Immediate receipt`,
+        deviceName: input.deviceName,
+      });
+    }
+
+    await emitOwnerAlert(tx, {
+      category: 'device_activity',
+      severity: 'info',
+      deviceName: input.deviceName,
+      actorRole: input.actorRole,
+      actorName: input.actorName,
+      title: `${invoiceId} billed from ${input.deviceName}`,
+      detail: `${customer.name} · Rs ${subtotal.toLocaleString()} (${input.paymentMethod})${
+        input.dueDate ? ` · Due ${input.dueDate}` : ''
+      }`,
+      refId: invoiceId,
+    });
+
+    return { ok: true as const, invoiceId, deduplicated: false };
+  });
+}
+
+export async function txAddStockIntake(
+  db: ErpDatabase,
+  input: {
+    productId: string;
+    godam: GodamId;
+    qty: number;
+    unitCost: number;
+    date: string;
+    deviceName: string;
+    actorRole: OperatorRole;
+    actorName: string;
+  }
+) {
+  return db.transaction(async (tx) => {
+    const prodRes = await tx.execute(
+      sql`SELECT id, brand, name, avg_cost FROM products WHERE id = ${input.productId} FOR UPDATE`
+    );
+    const prod = prodRes.rows[0] as
+      | { id: string; brand: string; name: string; avg_cost: number }
+      | undefined;
+    if (!prod) return { ok: false as const, status: 404 as const, error: 'Product not found' };
+
+    const stockRes = await tx.execute(
+      sql`SELECT id, godam_id, qty FROM godam_stock WHERE product_id = ${input.productId} FOR UPDATE`
+    );
+    const rows = stockRes.rows as { id: string; godam_id: string; qty: number }[];
+    const currentTotal = rows.reduce((s, r) => s + Number(r.qty), 0);
+    const newAvg = computeWeightedAverageCost(currentTotal, prod.avg_cost, input.qty, input.unitCost);
+
+    await tx
+      .update(products)
+      .set({ avgCost: newAvg, updatedAt: new Date() })
+      .where(eq(products.id, input.productId));
+
+    const target = rows.find((r) => r.godam_id === input.godam);
+    if (target) {
+      await tx
+        .update(godamStock)
+        .set({ qty: Number(target.qty) + input.qty, updatedAt: new Date() })
+        .where(eq(godamStock.id, target.id));
+    } else {
+      await tx.insert(godamStock).values({
+        id: `${input.productId}-${input.godam}`,
+        productId: input.productId,
+        godamId: input.godam,
+        qty: input.qty,
+      });
+    }
+
+    await tx.insert(stockBatches).values({
+      id: `b-${Date.now()}`,
+      productId: input.productId,
+      date: input.date,
+      godamId: input.godam,
+      qty: input.qty,
+      unitCost: input.unitCost,
+      deviceName: input.deviceName,
+    });
+
+    await emitOwnerAlert(tx, {
+      category: 'device_activity',
+      severity: 'info',
+      deviceName: input.deviceName,
+      actorRole: input.actorRole,
+      actorName: input.actorName,
+      title: `Stock intake +${input.qty} into ${input.godam}`,
+      detail: `${prod.brand} ${prod.name} · New Avg Rs ${newAvg.toLocaleString()}`,
+      refId: prod.id,
+    });
+
+    return { ok: true as const, avgCost: newAvg };
+  });
+}
+
+export async function txTransferGodam(
+  db: ErpDatabase,
+  input: {
+    productId: string;
+    fromGodam: GodamId;
+    toGodam: GodamId;
+    qty: number;
+    deviceName: string;
+    actorRole: OperatorRole;
+    actorName: string;
+  }
+) {
+  return db.transaction(async (tx) => {
+    const [prod] = await tx.select().from(products).where(eq(products.id, input.productId));
+    if (!prod) return { ok: false as const, status: 404 as const, error: 'Product not found' };
+
+    const stockRes = await tx.execute(
+      sql`SELECT id, godam_id, qty FROM godam_stock WHERE product_id = ${input.productId} FOR UPDATE`
+    );
+    const rows = stockRes.rows as { id: string; godam_id: string; qty: number }[];
+    const fromRow = rows.find((r) => r.godam_id === input.fromGodam);
+    const toRow = rows.find((r) => r.godam_id === input.toGodam);
+    const avail = Number(fromRow?.qty ?? 0);
+
+    if (avail < input.qty || !fromRow) {
+      return {
+        ok: false as const,
+        status: 409 as const,
+        error: `Insufficient stock in ${input.fromGodam}: only ${avail} pcs available.`,
+      };
+    }
+
+    await tx
+      .update(godamStock)
+      .set({ qty: avail - input.qty, updatedAt: new Date() })
+      .where(eq(godamStock.id, fromRow.id));
+
+    if (toRow) {
+      await tx
+        .update(godamStock)
+        .set({ qty: Number(toRow.qty) + input.qty, updatedAt: new Date() })
+        .where(eq(godamStock.id, toRow.id));
+    } else {
+      await tx.insert(godamStock).values({
+        id: `${input.productId}-${input.toGodam}`,
+        productId: input.productId,
+        godamId: input.toGodam,
+        qty: input.qty,
+      });
+    }
+
+    await emitOwnerAlert(tx, {
+      category: 'device_activity',
+      severity: 'info',
+      deviceName: input.deviceName,
+      actorRole: input.actorRole,
+      actorName: input.actorName,
+      title: `Transfer ${input.qty} pcs (${input.fromGodam} -> ${input.toGodam})`,
+      detail: `${prod.brand} ${prod.name}`,
+      refId: prod.id,
+    });
+
+    return { ok: true as const };
+  });
+}
+
+export async function txScanOverdueInvoices(db: ErpDatabase, referenceDate: string): Promise<number> {
+  const creditInvoices = await db
+    .select()
+    .from(invoices)
+    .where(eq(invoices.paymentMethod, 'Credit'));
+
+  let created = 0;
+  for (const inv of creditInvoices) {
+    if (!inv.dueDate || inv.dueDate >= referenceDate) continue;
+    const dueLeft = Math.max(0, inv.subtotal - inv.paidAmount);
+    if (dueLeft <= 0) continue;
+
+    await emitOwnerAlert(db, {
+      category: 'overdue_payment',
+      severity: 'critical',
+      deviceName: 'Automated Due Monitor',
+      actorRole: 'owner',
+      actorName: 'Scheduler',
+      title: `Overdue Payment · ${inv.customerName}`,
+      detail: `${inv.id} due on ${inv.dueDate} · Balance Rs ${dueLeft.toLocaleString()}`,
+      refId: inv.id,
+      idempotencyKey: `overdue:${inv.id}:${referenceDate}`,
+    });
+    created += 1;
+  }
+  return created;
+}

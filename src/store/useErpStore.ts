@@ -17,7 +17,9 @@ import {
   InvoiceLine,
   LedgerEntry,
   OpeningBalanceSchema,
+  OpeningStockUpdateSchema,
   OperatorRole,
+  OwnerAlert,
   PaymentEntrySchema,
   Product,
   ScheduleEvent,
@@ -41,10 +43,38 @@ import {
   INITIAL_SUPPLIERS,
 } from '../data/seedData';
 import { computeLineAmounts, computeWeightedAverageCost } from '../engine/costing';
-import { getStockValuation, getTotalStock, planGodamFulfillment } from '../engine/inventory';
+import {
+  checkGodamStockAvailability,
+  getStockValuation,
+  getTotalStock,
+} from '../engine/inventory';
 import { computeCashDrawerSummary } from '../engine/ledger';
+import { getRegisteredDeviceName, setRegisteredDeviceName } from '../lib/apiClient';
 import { enqueueSyncMutation, flushSyncQueue, getPendingSyncQueue } from '../utils/safeSync';
 import { FullErpBackupPayload, recordRollingSnapshot } from '../utils/autoBackup';
+
+function createAlertEntry(params: {
+  deviceName: string;
+  actorRole: OperatorRole;
+  category?: OwnerAlert['category'];
+  severity?: OwnerAlert['severity'];
+  title: string;
+  detail: string;
+  refId?: string;
+}): OwnerAlert {
+  return {
+    id: `alr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+    category: params.category ?? 'device_activity',
+    severity: params.severity ?? 'info',
+    deviceName: params.deviceName,
+    actorRole: params.actorRole,
+    title: params.title,
+    detail: params.detail,
+    refId: params.refId,
+    read: false,
+  };
+}
 
 export type ActionResult =
   | { ok: true; message: string; invoice?: Invoice }
@@ -66,10 +96,15 @@ interface ErpState {
   openingPayable: number;
   startDate: string;
   operatorRole: OperatorRole;
+  deviceName: string;
+  ownerAlerts: OwnerAlert[];
   pendingSyncCount: number;
   lastBackupAt: string | null;
 
   setOperatorRole: (role: OperatorRole) => void;
+  setDeviceName: (name: string) => void;
+  markAlertRead: (id: string) => void;
+  markAllAlertsRead: () => void;
   refreshSyncCount: () => Promise<void>;
   runSyncFlush: () => Promise<{ flushed: number; remaining: number; status: string }>;
 
@@ -111,6 +146,7 @@ interface ErpState {
     paymentMethod: 'Cash' | 'Bank' | 'Credit';
     paidAmount: number;
     date: string;
+    dueDate?: string;
     lines: {
       productId: string;
       godam: GodamId;
@@ -158,6 +194,13 @@ interface ErpState {
     openingBank: number;
     openingPayable: number;
     startDate: string;
+  }) => ActionResult;
+
+  setOpeningStockForSku: (input: {
+    productId: string;
+    godam: GodamId;
+    qty: number;
+    avgCost: number;
   }) => ActionResult;
 
   addCustomer: (name: string, city: string, openingReceivable: number, phone?: string) => ActionResult;
@@ -209,10 +252,27 @@ export const useErpStore = create<ErpState>()(
       openingPayable: 115000,
       startDate: '2026-11-01',
       operatorRole: 'owner',
+      deviceName: getRegisteredDeviceName(),
+      ownerAlerts: [],
       pendingSyncCount: 0,
       lastBackupAt: null,
 
       setOperatorRole: (role) => set({ operatorRole: role }),
+
+      setDeviceName: (name) => {
+        const clean = setRegisteredDeviceName(name);
+        set({ deviceName: clean });
+      },
+
+      markAlertRead: (id) =>
+        set((s) => ({
+          ownerAlerts: s.ownerAlerts.map((a) => (a.id === id ? { ...a, read: true } : a)),
+        })),
+
+      markAllAlertsRead: () =>
+        set((s) => ({
+          ownerAlerts: s.ownerAlerts.map((a) => ({ ...a, read: true })),
+        })),
 
       refreshSyncCount: async () => {
         const q = await getPendingSyncQueue();
@@ -280,6 +340,7 @@ export const useErpStore = create<ErpState>()(
         const existingQty = getTotalStock(target);
         const newAvg = computeWeightedAverageCost(existingQty, target.avgCost, qty, unitCost);
 
+        const state = get();
         set({
           products: products.map((p) =>
             p.id === productId
@@ -297,12 +358,22 @@ export const useErpStore = create<ErpState>()(
                 }
               : p
           ),
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: state.deviceName,
+              actorRole: state.operatorRole,
+              title: `Stock intake +${qty} pcs -> ${godam}`,
+              detail: `${target.brand} ${target.name} · New Avg Rs ${newAvg.toLocaleString()}`,
+              refId: target.id,
+            }),
+            ...state.ownerAlerts,
+          ].slice(0, 60),
         });
 
         void enqueueSyncMutation(
           'STOCK_INTAKE',
           `${target.sku} +${qty} into ${godam} @ Rs ${unitCost.toLocaleString()}`,
-          { p_product_id: productId, p_godam: godam, p_qty: qty, p_unit_cost: unitCost, p_batch_date: date }
+          { productId, godam, qty, unitCost, date }
         ).then((count) => set({ pendingSyncCount: count }));
 
         return {
@@ -329,6 +400,7 @@ export const useErpStore = create<ErpState>()(
           };
         }
 
+        const state = get();
         set({
           products: products.map((p) =>
             p.id === productId
@@ -342,12 +414,22 @@ export const useErpStore = create<ErpState>()(
                 }
               : p
           ),
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: state.deviceName,
+              actorRole: state.operatorRole,
+              title: `Godam Transfer ${qty} pcs (${fromGodam} -> ${toGodam})`,
+              detail: `${target.brand} ${target.name} (${target.sku})`,
+              refId: target.id,
+            }),
+            ...state.ownerAlerts,
+          ].slice(0, 60),
         });
 
         void enqueueSyncMutation(
           'TRANSFER_GODAM',
           `${target.sku}: ${qty} pcs (${fromGodam} → ${toGodam})`,
-          { p_product_id: productId, p_from_godam: fromGodam, p_to_godam: toGodam, p_qty: qty }
+          { productId, fromGodam, toGodam, qty }
         ).then((count) => set({ pendingSyncCount: count }));
 
         return {
@@ -386,7 +468,7 @@ export const useErpStore = create<ErpState>()(
         if (!parsed.success) {
           return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid invoice data' };
         }
-        const { customerId, paymentMethod, paidAmount, date, lines } = parsed.data;
+        const { customerId, paymentMethod, paidAmount, date, dueDate, lines } = parsed.data;
         const state = get();
         const customer = state.customers.find((c) => c.id === customerId);
         if (!customer) return { ok: false, error: 'Customer not found' };
@@ -406,40 +488,42 @@ export const useErpStore = create<ErpState>()(
 
           const currentStock = workingStock.get(prod.id)!;
           const virtualProduct: Product = { ...prod, stockByGodam: currentStock };
-          const plan = planGodamFulfillment(virtualProduct, line.godam, line.qty);
-          if (!plan.canFulfill) {
+          const check = checkGodamStockAvailability(virtualProduct, line.godam, line.qty);
+          if (!check.canFulfillFromSelected) {
+            const altText =
+              check.alternateGodams.length > 0
+                ? ` Available in: ${check.alternateGodams
+                    .map((a) => `${a.godam} (${a.available} pcs)`)
+                    .join(', ')}.`
+                : ' No alternate godam holds stock.';
             return {
               ok: false,
-              error: `Insufficient stock for ${prod.brand} ${prod.name}: short by ${plan.shortfall} pcs across G1–G5.`,
+              error: `Insufficient stock in ${line.godam} for ${prod.brand} ${prod.name}: ${check.availableInSelected} available, ${line.qty} requested.${altText}`,
             };
           }
 
-          for (const slice of plan.slices) {
-            currentStock[slice.godam] = Math.max(0, (currentStock[slice.godam] || 0) - slice.qty);
-            const ratio = slice.qty / line.qty;
-            const sliceWeight = line.unitMode === 'kg' ? Number((line.weightKg * ratio).toFixed(2)) : 0;
-            const amounts = computeLineAmounts({
-              unitMode: line.unitMode,
-              qty: slice.qty,
-              weightKg: sliceWeight,
-              sellRate: line.sellRate,
-              avgCost: prod.avgCost,
-            });
-            builtLines.push({
-              productId: prod.id,
-              productName: prod.name,
-              brand: prod.brand,
-              size: prod.size,
-              godam: slice.godam,
-              unitMode: line.unitMode,
-              qty: slice.qty,
-              weightKg: sliceWeight,
-              sellRate: line.sellRate,
-              avgCostSnapshot: prod.avgCost,
-              lineTotal: amounts.lineTotal,
-              lineProfit: amounts.lineProfit,
-            });
-          }
+          currentStock[line.godam] = Math.max(0, (currentStock[line.godam] || 0) - line.qty);
+          const amounts = computeLineAmounts({
+            unitMode: line.unitMode,
+            qty: line.qty,
+            weightKg: line.unitMode === 'kg' ? Number(line.weightKg.toFixed(2)) : 0,
+            sellRate: line.sellRate,
+            avgCost: prod.avgCost,
+          });
+          builtLines.push({
+            productId: prod.id,
+            productName: prod.name,
+            brand: prod.brand,
+            size: prod.size,
+            godam: line.godam,
+            unitMode: line.unitMode,
+            qty: line.qty,
+            weightKg: line.unitMode === 'kg' ? Number(line.weightKg.toFixed(2)) : 0,
+            sellRate: line.sellRate,
+            avgCostSnapshot: prod.avgCost,
+            lineTotal: amounts.lineTotal,
+            lineProfit: amounts.lineProfit,
+          });
         }
 
         const subtotal = builtLines.reduce((s, l) => s + l.lineTotal, 0);
@@ -462,6 +546,7 @@ export const useErpStore = create<ErpState>()(
         const newInvoice: Invoice = {
           id: invoiceId,
           date,
+          dueDate: paymentMethod === 'Credit' && dueDate ? dueDate : undefined,
           customerId: customer.id,
           customerName: customer.name,
           isWalking: customer.isWalking,
@@ -469,6 +554,7 @@ export const useErpStore = create<ErpState>()(
           paidAmount: effectivePaid,
           subtotal,
           totalProfit,
+          deviceName: state.deviceName,
           lines: builtLines,
         };
 
@@ -509,12 +595,38 @@ export const useErpStore = create<ErpState>()(
           })),
           invoices: [newInvoice, ...state.invoices],
           ledgerEntries: [...newLedgerEntries, ...state.ledgerEntries],
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: state.deviceName,
+              actorRole: state.operatorRole,
+              title: `${invoiceId} billed`,
+              detail: `${customer.name} · Rs ${subtotal.toLocaleString()} (${paymentMethod})${
+                newInvoice.dueDate ? ` · Due ${newInvoice.dueDate}` : ''
+              }`,
+              refId: invoiceId,
+            }),
+            ...state.ownerAlerts,
+          ].slice(0, 60),
         });
 
         void enqueueSyncMutation(
           'INVOICE',
           `${invoiceId} · ${customer.name} · Rs ${subtotal.toLocaleString()}`,
-          { invoiceId, subtotal }
+          {
+            customerId,
+            paymentMethod,
+            paidAmount: effectivePaid,
+            date,
+            dueDate: newInvoice.dueDate,
+            lines: builtLines.map((l) => ({
+              productId: l.productId,
+              godam: l.godam,
+              unitMode: l.unitMode,
+              qty: l.qty,
+              weightKg: l.weightKg,
+              sellRate: l.sellRate,
+            })),
+          }
         ).then((count) => set({ pendingSyncCount: count }));
 
         const updatedState = get();
@@ -556,11 +668,23 @@ export const useErpStore = create<ErpState>()(
           note: note || `${entryType} via ${method}`,
         };
 
-        set((s) => ({ ledgerEntries: [entry, ...s.ledgerEntries] }));
+        set((s) => ({
+          ledgerEntries: [entry, ...s.ledgerEntries],
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: s.deviceName,
+              actorRole: s.operatorRole,
+              title: `${entryType} recorded · ${customer.name}`,
+              detail: `Rs ${amount.toLocaleString()} via ${method}`,
+              refId: entry.id,
+            }),
+            ...s.ownerAlerts,
+          ].slice(0, 60),
+        }));
         void enqueueSyncMutation(
           'PAYMENT',
           `${customer.name} ${entryType} Rs ${amount.toLocaleString()}`,
-          { customerId, amount, method }
+          { customerId, amount, method, entryType, date, note }
         ).then((count) => set({ pendingSyncCount: count }));
 
         return {
@@ -612,10 +736,25 @@ export const useErpStore = create<ErpState>()(
           id: `ex-${Date.now()}`,
           ...parsed.data,
         };
-        set((s) => ({ expenses: [exp, ...s.expenses] }));
+        set((s) => ({
+          expenses: [exp, ...s.expenses],
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: s.deviceName,
+              actorRole: s.operatorRole,
+              title: `Expense logged · ${exp.title}`,
+              detail: `Rs ${exp.amount.toLocaleString()} (${exp.category})`,
+              refId: exp.id,
+            }),
+            ...s.ownerAlerts,
+          ].slice(0, 60),
+        }));
         void enqueueSyncMutation('EXPENSE', `${exp.title} · Rs ${exp.amount.toLocaleString()}`, {
           title: exp.title,
+          category: exp.category,
           amount: exp.amount,
+          method: exp.method,
+          date: exp.date,
         }).then((count) => set({ pendingSyncCount: count }));
 
         return {
@@ -659,8 +798,58 @@ export const useErpStore = create<ErpState>()(
         if (!parsed.success) {
           return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid opening balances' };
         }
-        set(parsed.data);
+        set((s) => ({
+          ...parsed.data,
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: s.deviceName,
+              actorRole: s.operatorRole,
+              title: `Opening balances updated`,
+              detail: `Cash Rs ${parsed.data.openingCash.toLocaleString()} · Bank Rs ${parsed.data.openingBank.toLocaleString()}`,
+            }),
+            ...s.ownerAlerts,
+          ].slice(0, 60),
+        }));
         return { ok: true, message: 'Opening Cash, Bank & Payable balances updated.' };
+      },
+
+      setOpeningStockForSku: (raw) => {
+        const parsed = OpeningStockUpdateSchema.safeParse(raw);
+        if (!parsed.success) {
+          return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid opening stock entry' };
+        }
+        const { productId, godam, qty, avgCost } = parsed.data;
+        const target = get().products.find((p) => p.id === productId);
+        if (!target) return { ok: false, error: 'SKU not found' };
+
+        set((s) => ({
+          products: s.products.map((p) =>
+            p.id === productId
+              ? {
+                  ...p,
+                  avgCost,
+                  stockByGodam: {
+                    ...p.stockByGodam,
+                    [godam]: qty,
+                  },
+                }
+              : p
+          ),
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: s.deviceName,
+              actorRole: s.operatorRole,
+              title: `Opening stock set (${godam})`,
+              detail: `${target.brand} ${target.name}: ${qty} pcs @ Rs ${avgCost.toLocaleString()}`,
+              refId: target.id,
+            }),
+            ...s.ownerAlerts,
+          ].slice(0, 60),
+        }));
+        return {
+          ok: true,
+          message: `Set opening stock for ${target.brand} ${target.name} (${godam}): ${qty} pcs @ Rs ${avgCost.toLocaleString()}`,
+        };
       },
 
       addCustomer: (name, city, openingReceivable, phone) => {
@@ -949,6 +1138,7 @@ export const useErpStore = create<ErpState>()(
           openingBank: 420000,
           openingPayable: 115000,
           startDate: '2026-11-01',
+          ownerAlerts: [],
         });
       },
     }),

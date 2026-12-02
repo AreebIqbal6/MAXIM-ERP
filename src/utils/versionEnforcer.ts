@@ -1,5 +1,4 @@
 import pkg from '../../package.json';
-import { isCloudSyncConfigured, supabase } from '../lib/supabase';
 
 export const CURRENT_APP_VERSION = pkg.version;
 
@@ -53,27 +52,6 @@ export async function fetchRemoteVersionInfo(): Promise<{
     }
   } catch {
     // offline or transient failure
-  }
-
-  if (isCloudSyncConfigured && supabase) {
-    try {
-      const { data: rows } = await supabase
-        .from('settings')
-        .select('key, value')
-        .in('key', ['min_required_version', 'app_latest_version']);
-      if (rows) {
-        for (const row of rows as { key: string; value?: string }[]) {
-          if (row.key === 'min_required_version' && row.value && compareVersions(row.value, highestRequired) > 0) {
-            highestRequired = row.value;
-          }
-          if (row.key === 'app_latest_version' && row.value && compareVersions(row.value, highestLatest) > 0) {
-            highestLatest = row.value;
-          }
-        }
-      }
-    } catch {
-      // settings table optional
-    }
   }
 
   return {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeLineAmounts, computeWeightedAverageCost } from './costing';
 import {
+  checkGodamStockAvailability,
   filterProducts,
   getStockValuation,
   getTotalStock,
@@ -37,6 +38,7 @@ import { amountToWordsPkr } from '../utils/currency';
 import { generateInvoiceSql, getBackupSnapshots, recordRollingSnapshot } from '../utils/autoBackup';
 import { compareVersions, isVersionOutdated } from '../utils/versionEnforcer';
 import { useErpStore } from '../store/useErpStore';
+import { erpApp } from '../server/app';
 
 const sampleProduct: Product = {
   id: 'p-king-4r',
@@ -465,5 +467,148 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     expect(undoRes.ok).toBe(true);
     expect(useErpStore.getState().expenses.length).toBe(initialExpensesCount);
     expect(useErpStore.getState().approvals.find((a) => a.id === 'apr-2')?.status).toBe('pending');
+  });
+
+  it('strictly blocks insufficient single-godam stock, honors Credit dueDate, and emits device activity alerts', () => {
+    const avail = checkGodamStockAvailability(sampleProduct, 'G1', 5);
+    expect(avail.canFulfillFromSelected).toBe(false);
+    expect(avail.availableInSelected).toBe(3);
+    expect(avail.shortfall).toBe(2);
+    expect(avail.alternateGodams[0].godam).toBe('G3');
+
+    const store = useErpStore.getState();
+    store.resetDemoData();
+    store.setDeviceName('Godam Counter Tablet');
+
+    const targetSku = useErpStore.getState().products[0];
+    const g1Qty = targetSku.stockByGodam.G1;
+    const customer = useErpStore.getState().customers.find((c) => !c.isWalking)!;
+
+    // Request more than G1 has -> must return strict error and offer alternate Godam
+    const blocked = useErpStore.getState().createInvoice({
+      customerId: customer.id,
+      paymentMethod: 'Credit',
+      paidAmount: 0,
+      date: '2026-12-01',
+      dueDate: '2026-12-10',
+      lines: [
+        {
+          productId: targetSku.id,
+          godam: 'G1',
+          unitMode: targetSku.unitMode,
+          qty: g1Qty + 1,
+          weightKg: targetSku.kgPerPc * (g1Qty + 1),
+          sellRate: targetSku.sellPrice,
+        },
+      ],
+    });
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.error).toContain('Insufficient stock in G1');
+    }
+
+    // Valid invoice inside G1 -> creates Credit bill with dueDate and Owner Alert tagged with deviceName
+    const created = useErpStore.getState().createInvoice({
+      customerId: customer.id,
+      paymentMethod: 'Credit',
+      paidAmount: 0,
+      date: '2026-12-01',
+      dueDate: '2026-12-10',
+      lines: [
+        {
+          productId: targetSku.id,
+          godam: 'G1',
+          unitMode: targetSku.unitMode,
+          qty: 1,
+          weightKg: targetSku.kgPerPc,
+          sellRate: targetSku.sellPrice,
+        },
+      ],
+    });
+    expect(created.ok).toBe(true);
+    if (created.ok) {
+      expect(created.invoice?.dueDate).toBe('2026-12-10');
+      expect(created.invoice?.deviceName).toBe('Godam Counter Tablet');
+    }
+    const alerts = useErpStore.getState().ownerAlerts;
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(alerts[0].deviceName).toBe('Godam Counter Tablet');
+
+    // Verify overdue calculation respects decided dueDate
+    const freshCust: Customer = {
+      id: 'c-credit-test',
+      name: 'Credit Party',
+      city: 'Lahore',
+      isWalking: false,
+      openingReceivable: 0,
+    };
+    const creditInv: Invoice = {
+      id: 'INV-TEST-DUE',
+      date: '2026-12-01',
+      dueDate: '2026-12-10',
+      customerId: 'c-credit-test',
+      customerName: 'Credit Party',
+      isWalking: false,
+      paymentMethod: 'Credit',
+      paidAmount: 0,
+      subtotal: 100000,
+      totalProfit: 15000,
+      lines: [],
+    };
+    const billLedger: LedgerEntry[] = [
+      {
+        id: 'lg-due-test',
+        date: '2026-12-01',
+        partyId: 'c-credit-test',
+        partyName: 'Credit Party',
+        partyType: 'Customer',
+        entryType: 'Bill',
+        method: 'Ledger',
+        debit: 100000,
+        credit: 0,
+        note: 'INV-TEST-DUE',
+      },
+    ];
+    const beforeDue = computeInvoiceAgingSummary({
+      invoices: [creditInv],
+      customers: [freshCust],
+      ledgerEntries: billLedger,
+      referenceDate: '2026-12-08',
+    });
+    expect(beforeDue.overdueCount).toBe(0);
+    expect(beforeDue.invoiceStatuses['INV-TEST-DUE'].status).toBe('current');
+
+    const afterDue = computeInvoiceAgingSummary({
+      invoices: [creditInv],
+      customers: [freshCust],
+      ledgerEntries: billLedger,
+      referenceDate: '2026-12-12',
+    });
+    expect(afterDue.overdueCount).toBe(1);
+    expect(afterDue.invoiceStatuses['INV-TEST-DUE'].status).toBe('overdue');
+
+    // Opening stock handover per SKU/Godam
+    const handoverRes = useErpStore.getState().setOpeningStockForSku({
+      productId: targetSku.id,
+      godam: 'G4',
+      qty: 19,
+      avgCost: 47500,
+    });
+    expect(handoverRes.ok).toBe(true);
+    expect(useErpStore.getState().products[0].stockByGodam.G4).toBe(19);
+  });
+
+  it('serves Hono API health, blocks unauthorized cron scans, and handles unprovisioned Postgres cleanly', async () => {
+    const healthRes = await erpApp.request('/api/health');
+    expect(healthRes.status).toBe(200);
+    const healthJson = (await healthRes.json()) as { ok: boolean; mode: string };
+    expect(healthJson.ok).toBe(true);
+    expect(['standalone-local', 'neon-postgres']).toContain(healthJson.mode);
+
+    const bootstrapRes = await erpApp.request('/api/erp/bootstrap');
+    expect([401, 503]).toContain(bootstrapRes.status);
+
+    const cronRes = await erpApp.request('/api/cron/overdue-scan', { method: 'POST' });
+    expect(cronRes.status).toBe(401);
   });
 });

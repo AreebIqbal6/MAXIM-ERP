@@ -12,6 +12,7 @@ import {
   GODAM_IDS,
   GodamId,
   PRODUCT_CATEGORIES,
+  Product,
   ProductCategory,
   UnitMode,
 } from '../schemas/erpSchemas';
@@ -19,6 +20,7 @@ import { useErpStore } from '../store/useErpStore';
 import { filterProducts, getStockValuation, getTotalStock } from '../engine/inventory';
 import { GodamsView } from './GodamsView';
 import { GodamFiveDotStrip } from '../components/ActivityDotMatrix';
+import { DataTable, ErpColumnDef } from '../components/DataTable';
 import { SlidingTabs } from '../components/SlidingTabs';
 import { isEditableTarget } from '../utils/keyboard';
 
@@ -101,6 +103,119 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         godam: godamFilter,
       }),
     [products, search, brandFilter, categoryFilter, sizeFilter, godamFilter]
+  );
+
+  const inventoryColumns = useMemo<ErpColumnDef<Product>[]>(
+    () => [
+      {
+        accessorKey: 'brand',
+        header: 'Brand & Item',
+        cell: ({ row }) => {
+          const p = row.original;
+          return (
+            <div>
+              <div className="font-semibold text-[var(--text-primary)]">
+                {p.brand} · {p.name}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]">
+                {p.sku} · {p.unitMode === 'kg' ? `Per Kg (${p.kgPerPc} kg/pc)` : 'Per Piece'}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'category',
+        header: 'Category · Size',
+        cell: ({ row }) => {
+          const p = row.original;
+          return (
+            <div className="text-[var(--text-secondary)]">
+              <div>{p.category}</div>
+              <div className="text-[11px] text-[var(--text-muted)]">{p.size}</div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'avgCost',
+        header: 'Avg Cost',
+        cell: ({ row }) => (
+          <div className="text-right font-medium text-[var(--text-primary)]">
+            Rs {row.original.avgCost.toLocaleString()}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'sellPrice',
+        header: 'Sell Rate',
+        cell: ({ row }) => (
+          <div className="text-right font-semibold text-[var(--accent-emerald)]">
+            Rs {row.original.sellPrice.toLocaleString()}
+          </div>
+        ),
+      },
+      {
+        id: 'godams',
+        header: 'G1–G5 Bay Dots',
+        enableSorting: false,
+        cell: ({ row }) => <GodamFiveDotStrip product={row.original} />,
+      },
+      {
+        id: 'totalStock',
+        header: 'Total',
+        accessorFn: (p) => getTotalStock(p),
+        cell: ({ row }) => {
+          const p = row.original;
+          const total = getTotalStock(p);
+          const isLow = total <= p.reorderPoint;
+          return (
+            <div className="text-right">
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  isLow
+                    ? 'bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]'
+                    : 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
+                }`}
+              >
+                {total} pcs
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'actions',
+        header: 'Quick Actions',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const p = row.original;
+          return (
+            <div className="text-right whitespace-nowrap space-x-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIntakeProductId(p.id);
+                  setIntakeCost(String(p.avgCost));
+                  setSubTab('intake');
+                }}
+                className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
+              >
+                + Batch
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenTransfer(p.id)}
+                className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--accent-blue)] hover:border-[var(--border-strong)] cursor-pointer"
+              >
+                Transfer
+              </button>
+            </div>
+          );
+        },
+      },
+    ],
+    [onOpenTransfer]
   );
 
   const handleIntakeSubmit = (e: React.FormEvent) => {
@@ -651,90 +766,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               )}
             </div>
 
-            {/* Desktop Table (md+) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[12px]">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">
-                    <th className="py-2.5 pr-3">Brand &amp; Item</th>
-                    <th className="py-2.5 pr-3">Category · Size</th>
-                    <th className="py-2.5 pr-2 text-right">Avg Cost</th>
-                    <th className="py-2.5 pr-2 text-right">Sell Rate</th>
-                    <th className="py-2.5 px-3">G1–G5 Bay Dots</th>
-                    <th className="py-2.5 pl-2 text-right">Total</th>
-                    <th className="py-2.5 pl-3 text-right">Quick Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
-                  {filteredProducts.map((p) => {
-                    const total = getTotalStock(p);
-                    const isLow = total <= p.reorderPoint;
-                    return (
-                      <tr key={p.id} className="hover:bg-[var(--bg-surface-subtle)] transition-colors">
-                        <td className="py-3 pr-3">
-                          <div className="font-semibold text-[var(--text-primary)]">
-                            {p.brand} · {p.name}
-                          </div>
-                          <div className="text-[11px] text-[var(--text-muted)]">
-                            {p.sku} · {p.unitMode === 'kg' ? `Per Kg (${p.kgPerPc} kg/pc)` : 'Per Piece'}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-3 text-[var(--text-secondary)]">
-                          <div>{p.category}</div>
-                          <div className="text-[11px] text-[var(--text-muted)]">{p.size}</div>
-                        </td>
-                        <td className="py-3 pr-2 text-right font-medium text-[var(--text-primary)]">
-                          Rs {p.avgCost.toLocaleString()}
-                        </td>
-                        <td className="py-3 pr-2 text-right font-semibold text-[var(--accent-emerald)]">
-                          Rs {p.sellPrice.toLocaleString()}
-                        </td>
-                        <td className="py-3 px-3">
-                          <GodamFiveDotStrip product={p} />
-                        </td>
-                        <td className="py-3 pl-2 text-right">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                              isLow
-                                ? 'bg-[var(--accent-coral-soft)] text-[var(--accent-coral)]'
-                                : 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
-                            }`}
-                          >
-                            {total} pcs
-                          </span>
-                        </td>
-                        <td className="py-3 pl-3 text-right whitespace-nowrap space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIntakeProductId(p.id);
-                              setIntakeCost(String(p.avgCost));
-                              setSubTab('intake');
-                            }}
-                            className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
-                          >
-                            + Batch
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onOpenTransfer(p.id)}
-                            className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--accent-blue)] hover:border-[var(--border-strong)] cursor-pointer"
-                          >
-                            Transfer
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {filteredProducts.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">
-                        No products match the selected Brand, Size, Category, or Godam filter.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+            {/* Desktop TanStack Table (md+) */}
+            <div className="hidden md:block">
+              <DataTable
+                data={filteredProducts}
+                columns={inventoryColumns}
+                pageSize={25}
+                emptyMessage="No products match the selected Brand, Size, Category, or Godam filter."
+              />
             </div>
           </section>
         </>

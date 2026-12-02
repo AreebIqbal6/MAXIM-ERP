@@ -73,6 +73,7 @@ export const CreateInvoiceSchema = z.object({
   paymentMethod: z.enum(['Cash', 'Bank', 'Credit']),
   paidAmount: z.number().nonnegative().max(1000000000),
   date: z.string().min(1),
+  dueDate: z.string().optional(),
   lines: z.array(InvoiceLineInputSchema).min(1, 'Add at least one invoice line'),
 });
 
@@ -205,6 +206,7 @@ export interface InvoiceLine {
 export interface Invoice {
   id: string;
   date: string;
+  dueDate?: string;
   customerId: string;
   customerName: string;
   isWalking: boolean;
@@ -212,8 +214,32 @@ export interface Invoice {
   paidAmount: number;
   subtotal: number;
   totalProfit: number;
+  deviceName?: string;
   lines: InvoiceLine[];
 }
+
+export type AlertCategory = 'device_activity' | 'overdue_payment' | 'low_stock' | 'approval';
+export type AlertSeverity = 'info' | 'warning' | 'critical';
+
+export interface OwnerAlert {
+  id: string;
+  createdAt: string;
+  category: AlertCategory;
+  severity: AlertSeverity;
+  deviceName: string;
+  actorRole: OperatorRole;
+  title: string;
+  detail: string;
+  refId?: string;
+  read: boolean;
+}
+
+export const OpeningStockUpdateSchema = z.object({
+  productId: z.string().min(1, 'Select SKU'),
+  godam: GodamIdSchema,
+  qty: z.number().int().nonnegative().max(100000),
+  avgCost: z.number().nonnegative().max(10000000),
+});
 
 export interface LedgerEntry {
   id: string;

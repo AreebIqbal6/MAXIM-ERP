@@ -1,16 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowCounterClockwise,
   CloudCheck,
+  Desktop,
   DownloadSimple,
   FolderOpen,
+  Package,
   ShieldCheck,
   SlidersHorizontal,
   UploadSimple,
 } from '@phosphor-icons/react';
-import { OPERATOR_ROLES, OperatorRole } from '../schemas/erpSchemas';
+import { GODAM_IDS, GodamId, OPERATOR_ROLES, OperatorRole } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
-import { isCloudSyncConfigured } from '../lib/supabase';
+import { fetchApiHealth } from '../lib/apiClient';
 import { clearSyncQueue } from '../utils/safeSync';
 import {
   BackupSnapshotRecord,
@@ -38,15 +41,24 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
     openingPayable,
     startDate,
     operatorRole,
+    deviceName,
     pendingSyncCount,
     lastBackupAt,
     setOperatorRole,
+    setDeviceName,
     refreshSyncCount,
     runSyncFlush,
     updateOpeningBalances,
+    setOpeningStockForSku,
     restoreFromBackup,
     resetDemoData,
   } = useErpStore();
+
+  const { data: apiHealth } = useQuery({
+    queryKey: ['api-health'],
+    queryFn: fetchApiHealth,
+    staleTime: 30_000,
+  });
 
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
@@ -54,6 +66,13 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
   const [bank, setBank] = useState(String(openingBank));
   const [payable, setPayable] = useState(String(openingPayable));
   const [date, setDate] = useState(startDate);
+  const [terminalInput, setTerminalInput] = useState(deviceName);
+  const [openingProdId, setOpeningProdId] = useState(products[0]?.id ?? '');
+  const [openingGodam, setOpeningGodam] = useState<GodamId>('G1');
+  const [openingQty, setOpeningQty] = useState(
+    String(products[0]?.stockByGodam.G1 ?? 0)
+  );
+  const [openingCost, setOpeningCost] = useState(String(products[0]?.avgCost ?? 0));
   const [snapshots, setSnapshots] = useState<BackupSnapshotRecord[]>([]);
   const [linkedFolder, setLinkedFolder] = useState<string | null>(() => getLinkedBackupFolderName());
 
@@ -141,27 +160,145 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
           Save Opening Balances
         </button>
 
-        <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2">
+        <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
           <div className="inline-flex items-center gap-2 text-[14px] font-bold maxim-bar text-[var(--text-primary)]">
             <ShieldCheck size={16} />
-            <span>Operator Role &amp; RBAC Profile</span>
+            <span>Operator Role &amp; Registered Terminal Name</span>
           </div>
-          <select
-            aria-label="Operator Role"
-            value={operatorRole}
-            onChange={(e) => {
-              const next = e.target.value as OperatorRole;
-              setOperatorRole(next);
-              onShowToast(`Active operator role switched to ${next.replace('_', ' ')}`);
-            }}
-            className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[12.5px] font-medium"
-          >
-            {OPERATOR_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r.replace('_', ' ').toUpperCase()}
-              </option>
-            ))}
-          </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select
+              aria-label="Operator Role"
+              value={operatorRole}
+              onChange={(e) => {
+                const next = e.target.value as OperatorRole;
+                setOperatorRole(next);
+                onShowToast(`Active operator role switched to ${next.replace('_', ' ')}`);
+              }}
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[12.5px] font-medium"
+            >
+              {OPERATOR_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r.replace('_', ' ').toUpperCase()}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex gap-1.5">
+              <div className="relative flex-1">
+                <Desktop
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                />
+                <input
+                  type="text"
+                  aria-label="Registered Terminal Device Name"
+                  value={terminalInput}
+                  onChange={(e) => setTerminalInput(e.target.value)}
+                  placeholder="e.g. Counter PC-1 / Godam Tablet"
+                  className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[12px]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeviceName(terminalInput);
+                  onShowToast(`Terminal registered as "${terminalInput.trim() || 'Main Counter PC'}"`);
+                }}
+                className="px-3 py-2 rounded-xl bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press shrink-0"
+              >
+                Save Device
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+            <div className="inline-flex items-center gap-2 text-[13.5px] font-bold maxim-bar text-[var(--text-primary)]">
+              <Package size={15} />
+              <span>Initial Stock Valuation Handover (Per SKU &amp; Godam)</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
+              <select
+                aria-label="Handover SKU"
+                value={openingProdId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setOpeningProdId(id);
+                  const found = products.find((p) => p.id === id);
+                  if (found) {
+                    setOpeningQty(String(found.stockByGodam[openingGodam] ?? 0));
+                    setOpeningCost(String(found.avgCost));
+                  }
+                }}
+                className="col-span-2 px-2.5 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.brand} · {p.name} ({p.sku})
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Handover Godam"
+                value={openingGodam}
+                onChange={(e) => {
+                  const g = e.target.value as GodamId;
+                  setOpeningGodam(g);
+                  const found = products.find((p) => p.id === openingProdId);
+                  if (found) setOpeningQty(String(found.stockByGodam[g] ?? 0));
+                }}
+                className="px-2.5 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
+              >
+                {GODAM_IDS.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+              <label className="block">
+                <span className="block text-[10.5px] font-medium text-[var(--text-muted)] mb-1">
+                  Opening Qty (pcs)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  aria-label="Opening Qty"
+                  value={openingQty}
+                  onChange={(e) => setOpeningQty(e.target.value)}
+                  placeholder="Qty"
+                  className="w-full px-2.5 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] tabular-nums"
+                />
+              </label>
+              <label className="col-span-2 block">
+                <span className="block text-[10.5px] font-medium text-[var(--text-muted)] mb-1">
+                  Avg Cost (Rs)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  aria-label="Opening Avg Cost"
+                  value={openingCost}
+                  onChange={(e) => setOpeningCost(e.target.value)}
+                  placeholder="Avg Cost (Rs)"
+                  className="w-full px-2.5 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] tabular-nums"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const res = setOpeningStockForSku({
+                    productId: openingProdId,
+                    godam: openingGodam,
+                    qty: Number(openingQty) || 0,
+                    avgCost: Number(openingCost) || 0,
+                  });
+                  onShowToast(res.ok ? res.message : res.error);
+                }}
+                className="col-span-2 px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer btn-press"
+              >
+                Set SKU Opening Stock
+              </button>
+            </div>
+          </div>
         </div>
       </form>
 
@@ -174,9 +311,11 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
 
           <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11.5px] space-y-1.5">
             <div className="flex justify-between">
-              <span className="text-[var(--text-muted)]">Cloud Sync Bridge</span>
+              <span className="text-[var(--text-muted)]">Cloud Backend Mode</span>
               <strong className="text-[var(--text-primary)]">
-                {isCloudSyncConfigured ? 'Connected (Auto-Flush)' : 'Standalone IndexedDB Mode'}
+                {apiHealth?.mode === 'neon-postgres'
+                  ? 'Neon Postgres + Hono API'
+                  : 'Standalone IndexedDB Vault'}
               </strong>
             </div>
             <div className="flex justify-between tabular-nums">

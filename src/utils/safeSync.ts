@@ -1,5 +1,5 @@
 import { idbGet, idbSet } from './idbStorage';
-import { isCloudSyncConfigured, supabase } from '../lib/supabase';
+import { fetchApiHealth, postErpMutation } from '../lib/apiClient';
 
 export interface OfflineSyncMutation {
   id: string;
@@ -39,34 +39,49 @@ export async function clearSyncQueue(): Promise<void> {
   await idbSet<OfflineSyncMutation[]>(SYNC_QUEUE_KEY, []);
 }
 
+const KIND_ENDPOINT_MAP: Partial<
+  Record<
+    OfflineSyncMutation['kind'],
+    '/api/erp/invoices' | '/api/erp/intake' | '/api/erp/transfer' | '/api/erp/payments' | '/api/erp/expenses'
+  >
+> = {
+  INVOICE: '/api/erp/invoices',
+  STOCK_INTAKE: '/api/erp/intake',
+  TRANSFER_GODAM: '/api/erp/transfer',
+  PAYMENT: '/api/erp/payments',
+  EXPENSE: '/api/erp/expenses',
+};
+
 export async function flushSyncQueue(): Promise<{
   flushed: number;
   remaining: number;
   status: 'synced' | 'offline' | 'local-only';
 }> {
   const queue = await getPendingSyncQueue();
-  if (queue.length === 0) {
-    return { flushed: 0, remaining: 0, status: isCloudSyncConfigured ? 'synced' : 'local-only' };
-  }
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { flushed: 0, remaining: queue.length, status: 'offline' };
   }
-  if (!isCloudSyncConfigured || !supabase) {
+
+  const health = await fetchApiHealth();
+  if (health.mode !== 'neon-postgres') {
     return { flushed: 0, remaining: queue.length, status: 'local-only' };
+  }
+  if (queue.length === 0) {
+    return { flushed: 0, remaining: 0, status: 'synced' };
   }
 
   let flushed = 0;
   const remaining: OfflineSyncMutation[] = [];
 
   for (const item of queue) {
+    const endpoint = KIND_ENDPOINT_MAP[item.kind];
+    if (!endpoint) {
+      flushed++;
+      continue;
+    }
     try {
-      if (item.kind === 'TRANSFER_GODAM') {
-        const { error } = await supabase.rpc('transfer_godam_atomic', item.payload);
-        if (error) throw error;
-      } else if (item.kind === 'STOCK_INTAKE') {
-        const { error } = await supabase.rpc('record_intake_atomic', item.payload);
-        if (error) throw error;
-      }
+      const res = await postErpMutation(endpoint, item.payload, item.id);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       flushed++;
     } catch {
       remaining.push(item);
