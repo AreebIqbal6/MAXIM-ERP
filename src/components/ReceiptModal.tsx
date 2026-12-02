@@ -131,9 +131,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
   if (!invoice) return null;
 
-  const billBalance = Math.max(0, invoice.subtotal - invoice.paidAmount);
-  const verifyUrl = `https://radiatorfactoryerp.vercel.app/invoices?bill=${encodeURIComponent(invoice.id)}`;
-  const godamSummary = Array.from(new Set(invoice.lines.map((l) => l.godam))).join(', ');
+  const verifyUrl = `https://maximerp.vercel.app/invoices?bill=${encodeURIComponent(invoice.id)}`;
 
   const getSerialOffset = (pageIndex: number) => {
     if (pageIndex === 0) return 0;
@@ -169,13 +167,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
       className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto"
     >
       <div className="w-full max-w-3xl cadra-card overflow-hidden animate-[modalIn_180ms_ease-out] my-auto">
-        {/* Action Bar */}
-        <div className="px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 no-print">
-          <div className="flex items-center gap-2">
-            <span className="text-[13px] font-bold text-[var(--text-primary)]">
+        {/* Top Modal Header Bar with Dedicated Top-Right Close (✕) */}
+        <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 no-print">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[13.5px] font-bold text-[var(--text-primary)]">
               Invoice {invoice.id}
             </span>
-            <div className="inline-flex rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 text-[11px]">
+            <div className="inline-flex rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => setLayoutMode('a4')}
@@ -202,55 +200,57 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-whatsapp)] hover:bg-[var(--brand-whatsapp-hover)] text-[#072613] text-[11.5px] font-bold cursor-pointer btn-press"
-            >
-              <WhatsappLogo size={14} weight="fill" />
-              <span>WhatsApp</span>
-            </a>
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={downloading}
-              title="Shortcut: D"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press disabled:opacity-60"
-            >
-              <DownloadSimple size={13} weight="bold" />
-              <span>{downloading ? 'Saving...' : 'PDF'}</span>
-              <span className="opacity-65 text-[9.5px] hidden sm:inline">[D]</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveBackup}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
-            >
-              <FloppyDisk size={13} />
-              <span>SQL Backup</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              title="Shortcut: P"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
-            >
-              <Printer size={13} />
-              <span>Print</span>
-              <span className="opacity-75 text-[9.5px] hidden sm:inline">[P]</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              title="Close (Esc)"
-              aria-label="Close receipt modal"
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer"
-            >
-              <X size={16} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            title="Close Preview (Esc)"
+            aria-label="Close receipt modal"
+            className="w-8 h-8 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--brand-crimson)] hover:text-white hover:border-[var(--brand-crimson)] cursor-pointer transition-colors"
+          >
+            <X size={16} weight="bold" />
+          </button>
+        </div>
+
+        {/* Dedicated Options Toolbar */}
+        <div className="px-4 py-2 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-end gap-1.5 no-print">
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-whatsapp)] hover:bg-[var(--brand-whatsapp-hover)] text-[#072613] text-[11.5px] font-bold cursor-pointer btn-press"
+          >
+            <WhatsappLogo size={14} weight="fill" />
+            <span>WhatsApp</span>
+          </a>
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloading}
+            title="Shortcut: D"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press disabled:opacity-60"
+          >
+            <DownloadSimple size={13} weight="bold" />
+            <span>{downloading ? 'Saving...' : 'PDF'}</span>
+            <span className="opacity-65 text-[9.5px] hidden sm:inline">[D]</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveBackup}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
+          >
+            <FloppyDisk size={13} />
+            <span>SQL Backup</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            title="Shortcut: P"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
+          >
+            <Printer size={13} />
+            <span>Print</span>
+            <span className="opacity-75 text-[9.5px] hidden sm:inline">[P]</span>
+          </button>
         </div>
 
         {/* Printable Document Area */}
@@ -301,7 +301,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 {invoice.lines.map((line, i) => (
                   <div key={`${line.productId}-${i}`} className="space-y-0.5">
                     <div className="font-bold text-[#111827]">
-                      {i + 1}. {line.brand} {line.productName} [{line.godam}]
+                      {i + 1}. {line.brand} {line.productName}
                     </div>
                     <div className="flex justify-between text-[10px] text-[#374151] tabular-nums">
                       <span>
@@ -321,27 +321,15 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   <span>Rs {invoice.subtotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>PAID ({invoice.paymentMethod})</span>
-                  <span>Rs {invoice.paidAmount.toLocaleString()}</span>
+                  <span>PAYMENT MODE</span>
+                  <span>{invoice.paymentMethod}</span>
                 </div>
-                {billBalance > 0 && (
-                  <div className="flex justify-between font-bold text-[#c62828]">
-                    <span>BILL BALANCE</span>
-                    <span>Rs {billBalance.toLocaleString()}</span>
-                  </div>
-                )}
-                {!invoice.isWalking && (
-                  <div className="flex justify-between border-t border-dashed border-[#6b7280] pt-1 font-bold text-[#0f2a4d]">
-                    <span>NET LEDGER DUE</span>
-                    <span>Rs {netLedgerDue.toLocaleString()}</span>
-                  </div>
-                )}
               </div>
 
               <div className="flex flex-col items-center pt-2 border-t border-dashed border-[#6b7280]">
                 <QRCodeSVG value={verifyUrl} size={62} level="M" />
-                <div className="text-[9px] text-[#6b7280] mt-1">
-                  Pressure Tested · Maxim Thermal ERP
+                <div className="text-[9px] text-[#6b7280] mt-1 text-center">
+                  Plot #257 Sec-5 Korangi Karachi · Faisalabad · Lahore
                 </div>
               </div>
             </div>
@@ -395,14 +383,11 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Company & Plant Contacts */}
+                      {/* Invoice Title Band */}
                       <div className="text-center py-2 border-b-2 border-[#c62828]">
-                        <div className="text-[10px] font-bold text-[#616161] tracking-wide">
-                          Head Office: Plot #257, Sector 5, Korangi Industrial Area, Karachi · Factory: Rasool Pur, Sheikhupura Rd, Faisalabad · Workshop: Shera Kot, Lahore
-                        </div>
-                        <div className="text-[10px] font-bold text-[#0f2a4d] mt-0.5 flex items-center justify-center gap-3">
+                        <div className="text-[11px] font-bold text-[#0f2a4d] flex items-center justify-center gap-3">
                           <span className="inline-flex items-center gap-1">
-                            <ReceiptIcon size={11} weight="bold" className="text-[#c62828]" />
+                            <ReceiptIcon size={12} weight="bold" className="text-[#c62828]" />
                             SALES INVOICE / CHALLAN
                           </span>
                           <span>&bull;</span>
@@ -410,7 +395,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         </div>
                       </div>
 
-                      {/* 2-Column Bordered Details Grid */}
+                      {/* 2-Column Bordered Details Grid (Internal Godam & Khata excluded) */}
                       <div className="border-b-2 border-[#0f2a4d] py-2 mb-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
                         <div className="flex gap-2">
                           <span className="font-bold text-[#0f2a4d] uppercase">CUSTOMER:</span>
@@ -423,34 +408,35 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                           </span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE DATE:</span>
-                          <span className="tabular-nums text-[#3b4250]">{invoice.date}</span>
-                        </div>
-                        <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">GODAMS USED:</span>
-                          <span className="font-semibold text-[#c62828]">{godamSummary}</span>
-                        </div>
-                        <div className="flex gap-2">
                           <span className="font-bold text-[#0f2a4d] uppercase">INVOICE #:</span>
                           <span className="font-mono font-bold text-[#212121]">{invoice.id}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE DATE:</span>
+                          <span className="tabular-nums text-[#3b4250]">{invoice.date}</span>
                         </div>
                         <div className="flex gap-2">
                           <span className="font-bold text-[#0f2a4d] uppercase">PAYMENT MODE:</span>
                           <span className="font-semibold text-[#0f2a4d]">{invoice.paymentMethod}</span>
                         </div>
+                        <div className="flex gap-2">
+                          <span className="font-bold text-[#0f2a4d] uppercase">TOTAL ITEMS:</span>
+                          <span className="font-semibold text-[#212121] tabular-nums">
+                            {invoice.lines.reduce((s, l) => s + l.qty, 0)} pcs
+                          </span>
+                        </div>
                       </div>
 
-                      {/* Items Table */}
+                      {/* Items Table (Godam column intentionally excluded on printed copy) */}
                       <div className="overflow-x-auto flex-1">
                         <table className="w-full text-left border-collapse text-[11px]">
                           <thead>
                             <tr className="bg-[#f3f5f8] border-y-2 border-[#0f2a4d] text-[#0f2a4d] font-bold">
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-9">S.No</th>
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc]">Product Name &amp; Size</th>
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-14">Godam</th>
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-24">Qty / Wt</th>
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-20">Rate</th>
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-24">Amount</th>
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-22">Rate</th>
+                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-26">Amount</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -464,9 +450,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                                     {line.brand} · {line.productName}
                                   </span>{' '}
                                   <span className="text-[10px] text-[#616161]">({line.size})</span>
-                                </td>
-                                <td className="py-1.5 px-1.5 border-x border-[#e0e0e0] text-center font-bold text-[#0f2a4d]">
-                                  {line.godam}
                                 </td>
                                 <td className="py-1.5 px-1.5 border-x border-[#e0e0e0] text-center font-semibold tabular-nums">
                                   {line.unitMode === 'kg'
@@ -484,10 +467,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                           </tbody>
                         </table>
 
-                        {/* Final Totals, Amount in Words & Khata Summary */}
+                        {/* Clean Bill Total & Amount in Words (No Khata Balance Printed) */}
                         {isLastPage && (
-                          <div className="mt-3 pt-2 border-t-2 border-[#0f2a4d] flex flex-col items-end space-y-1">
-                            <div className="flex items-center justify-between w-64 text-[13px] font-bold">
+                          <div className="mt-3 pt-2.5 border-t-2 border-[#0f2a4d] flex flex-col items-end space-y-1">
+                            <div className="flex items-center justify-between w-64 text-[13.5px] font-bold">
                               <span className="text-[#0f2a4d] uppercase">GRAND TOTAL</span>
                               <span className="font-mono text-[#212121] tabular-nums">
                                 Rs {invoice.subtotal.toLocaleString()}
@@ -496,59 +479,38 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                             <div className="text-[9.5px] font-semibold italic text-[#616161] uppercase">
                               Amount in Words: {amountToWordsPkr(invoice.subtotal)}
                             </div>
-
-                            <div className="w-72 mt-1.5 p-2 bg-[#f3f5f8] border border-[#c9d1dc] space-y-1 text-[11px] tabular-nums">
-                              <div className="flex justify-between">
-                                <span className="font-semibold text-[#3b4250]">
-                                  Paid ({invoice.paymentMethod})
-                                </span>
-                                <strong className="text-[#0d7a4e]">
-                                  Rs {invoice.paidAmount.toLocaleString()}
-                                </strong>
-                              </div>
-                              {billBalance > 0 && (
-                                <div className="flex justify-between">
-                                  <span className="font-semibold text-[#3b4250]">Bill Balance Due</span>
-                                  <strong className="text-[#c62828]">
-                                    Rs {billBalance.toLocaleString()}
-                                  </strong>
-                                </div>
-                              )}
-                              {!invoice.isWalking && (
-                                <div className="flex justify-between pt-1 border-t border-[#c9d1dc] font-bold text-[#0f2a4d]">
-                                  <span>NET KHATA BALANCE DUE</span>
-                                  <span className="text-[#c62828]">
-                                    Rs {netLedgerDue.toLocaleString()}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
                           </div>
                         )}
                       </div>
 
-                      {/* Signature & Pagination Footer */}
-                      <div className="mt-6 pt-3 flex items-end justify-between gap-4 border-t border-[#e0e0e0]">
-                        {isLastPage ? (
-                          <div className="flex items-end gap-6">
-                            <div className="w-36 text-center border-t-2 border-[#0f2a4d] pt-1">
-                              <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
-                                Customer Khata Sign
-                              </span>
+                      {/* Signatures + Company Address Moved to Footer */}
+                      <div className="mt-6 pt-3 space-y-3 border-t border-[#e0e0e0]">
+                        <div className="flex items-end justify-between gap-4">
+                          {isLastPage ? (
+                            <div className="flex items-end gap-6">
+                              <div className="w-36 text-center border-t-2 border-[#0f2a4d] pt-1">
+                                <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
+                                  Receiver Sign
+                                </span>
+                              </div>
+                              <div className="w-36 text-center border-t-2 border-[#0f2a4d] pt-1">
+                                <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
+                                  Authorized Sign
+                                </span>
+                              </div>
                             </div>
-                            <div className="w-36 text-center border-t-2 border-[#0f2a4d] pt-1">
-                              <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
-                                Authorized Sign
-                              </span>
-                            </div>
+                          ) : (
+                            <span className="text-[9.5px] font-semibold text-[#616161]">
+                              Continued on next page...
+                            </span>
+                          )}
+                          <div className="text-right text-[9.5px] font-bold uppercase tracking-widest text-[#616161]">
+                            PAGE {pageIndex + 1} OF {totalPages}
                           </div>
-                        ) : (
-                          <span className="text-[9.5px] font-semibold text-[#616161]">
-                            Continued on next page...
-                          </span>
-                        )}
-                        <div className="text-right text-[9.5px] font-bold uppercase tracking-widest text-[#616161]">
-                          PAGE {pageIndex + 1} OF {totalPages}
+                        </div>
+
+                        <div className="pt-2 border-t border-[#e5e7eb] text-center text-[9.5px] font-semibold text-[#616161]">
+                          Head Office: Plot #257, Sector 5, Korangi Industrial Area, Karachi · Factory: Rasool Pur, Sheikhupura Rd, Faisalabad · Workshop: Shera Kot, Lahore
                         </div>
                       </div>
                     </div>
