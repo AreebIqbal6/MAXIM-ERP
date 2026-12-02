@@ -36,6 +36,8 @@ import { idbGet, idbSet } from '../utils/idbStorage';
 import { clearSyncQueue, enqueueSyncMutation, getPendingSyncQueue } from '../utils/safeSync';
 import { amountToWordsPkr } from '../utils/currency';
 import { generateInvoiceSql, getBackupSnapshots, recordRollingSnapshot } from '../utils/autoBackup';
+import { buildInvoicePdfBytes } from '../utils/exportPdf';
+import { buildSingleInvoiceExcelBytes } from '../utils/exportExcel';
 import { compareVersions, isVersionOutdated } from '../utils/versionEnforcer';
 import { useErpStore } from '../store/useErpStore';
 import { erpApp } from '../server/app';
@@ -610,5 +612,25 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
 
     const cronRes = await erpApp.request('/api/cron/overdue-scan', { method: 'POST' });
     expect(cronRes.status).toBe(401);
+  });
+
+  it('builds headless PDF and Excel invoice backup bytes and merges cloud snapshot cleanly', async () => {
+    const sampleInv = invoices[0];
+    const pdfBytes = buildInvoicePdfBytes(sampleInv);
+    expect(pdfBytes.length).toBeGreaterThan(500);
+    // Standard PDF magic bytes %PDF-
+    expect(String.fromCharCode(...pdfBytes.slice(0, 5))).toBe('%PDF-');
+
+    const xlsxBytes = await buildSingleInvoiceExcelBytes(sampleInv);
+    expect(xlsxBytes.length).toBeGreaterThan(1000);
+    // Standard ZIP/XLSX magic bytes PK
+    expect(xlsxBytes[0]).toBe(0x50);
+    expect(xlsxBytes[1]).toBe(0x4b);
+
+    const store = useErpStore.getState();
+    store.resetDemoData();
+    store.hydrateFromCloud({ openingCash: 333000, startDate: '2026-12-01' });
+    expect(useErpStore.getState().openingCash).toBe(333000);
+    expect(useErpStore.getState().startDate).toBe('2026-12-01');
   });
 });

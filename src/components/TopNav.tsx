@@ -13,6 +13,7 @@ import {
   Desktop,
   FileText,
   House,
+  LockKey,
   MagnifyingGlass,
   Moon,
   Package,
@@ -42,6 +43,8 @@ interface TopNavProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenSearch: () => void;
+  onOpenAuth?: () => void;
+  cloudSessionEmail?: string | null;
 }
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -54,6 +57,8 @@ export const TopNav: React.FC<TopNavProps> = ({
   theme,
   onToggleTheme,
   onOpenSearch,
+  onOpenAuth,
+  cloudSessionEmail,
 }) => {
   const {
     deviceName,
@@ -385,6 +390,22 @@ export const TopNav: React.FC<TopNavProps> = ({
               </button>
             </div>
           </div>
+        )}
+
+        {onOpenAuth && (
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            title={cloudSessionEmail ? `Signed in: ${cloudSessionEmail}` : 'Operator Cloud Session'}
+            aria-label="Operator Cloud Session"
+            className={`w-9 h-9 rounded-full border shadow-[var(--shadow-pill)] flex items-center justify-center cursor-pointer btn-press ${
+              cloudSessionEmail
+                ? 'bg-[var(--accent-emerald-soft)] border-[var(--accent-emerald)]/40 text-[var(--accent-emerald)]'
+                : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <LockKey size={15} weight={cloudSessionEmail ? 'fill' : 'regular'} />
+          </button>
         )}
 
         <button

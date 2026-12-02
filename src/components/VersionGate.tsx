@@ -53,10 +53,17 @@ export const VersionGate: React.FC = () => {
     try {
       if ('serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.update()));
+        for (const r of regs) {
+          if (r.waiting) r.waiting.postMessage({ type: 'SKIP_WAITING' });
+          await r.update().catch(() => {});
+        }
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
       }
     } catch {
-      // ignore SW update error
+      // ignore SW/Cache cleanup error
     }
     const url = new URL(window.location.href);
     url.searchParams.set('erp_v', Date.now().toString());

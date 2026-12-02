@@ -21,13 +21,28 @@ export interface BackupSnapshotRecord {
 }
 
 const BACKUP_VAULT_KEY = 'maxim_auto_backup_vault_v1';
-const LINKED_DIR_NAME_KEY = 'maxim_linked_backup_folder_name';
+const DIR_HANDLE_KEYS = {
+  primary: 'maxim_dir_handle_primary_v2',
+  secondary: 'maxim_dir_handle_secondary_v2',
+} as const;
+const LINKED_DIR_NAME_KEYS = {
+  primary: 'maxim_linked_backup_folder_name',
+  secondary: 'maxim_linked_secondary_folder_name',
+} as const;
+const BACKED_UP_INVOICE_IDS_KEY = 'maxim_auto_backed_up_invoice_ids_v1';
+
+export type BackupSlot = 'primary' | 'secondary';
 
 type DirectoryPickerWindow = Window & {
   showDirectoryPicker?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
 };
 
-let activeDirectoryHandle: FileSystemDirectoryHandle | null = null;
+type PermissionCapableHandle = FileSystemDirectoryHandle & {
+  queryPermission?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
+  requestPermission?: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
+};
+
+const activeHandles: Partial<Record<BackupSlot, FileSystemDirectoryHandle>> = {};
 
 export function isDirectoryPickerSupported(): boolean {
   return (
@@ -36,26 +51,61 @@ export function isDirectoryPickerSupported(): boolean {
   );
 }
 
-export function getLinkedBackupFolderName(): string | null {
+export function getLinkedBackupFolderName(slot: BackupSlot = 'primary'): string | null {
   try {
-    return localStorage.getItem(LINKED_DIR_NAME_KEY);
+    return localStorage.getItem(LINKED_DIR_NAME_KEYS[slot]);
   } catch {
     return null;
   }
 }
 
-export async function linkLocalBackupDirectory(): Promise<{ ok: boolean; name?: string; error?: string }> {
+export async function linkLocalBackupDirectory(
+  slot: BackupSlot = 'primary'
+): Promise<{ ok: boolean; name?: string; error?: string }> {
   const picker = (window as DirectoryPickerWindow).showDirectoryPicker;
   if (!picker) {
     return { ok: false, error: 'Direct folder linking requires Chrome/Edge on Desktop.' };
   }
   try {
     const handle = await picker({ mode: 'readwrite' });
-    activeDirectoryHandle = handle;
-    localStorage.setItem(LINKED_DIR_NAME_KEY, handle.name);
+    activeHandles[slot] = handle;
+    await idbSet(DIR_HANDLE_KEYS[slot], handle);
+    localStorage.setItem(LINKED_DIR_NAME_KEYS[slot], handle.name);
     return { ok: true, name: handle.name };
   } catch {
     return { ok: false, error: 'Folder selection cancelled.' };
+  }
+}
+
+async function resolveDirectoryHandle(
+  slot: BackupSlot,
+  allowPrompt: boolean
+): Promise<FileSystemDirectoryHandle | null> {
+  const handle =
+    activeHandles[slot] ?? (await idbGet<FileSystemDirectoryHandle | null>(DIR_HANDLE_KEYS[slot], null));
+  if (!handle) return null;
+
+  const permHandle = handle as PermissionCapableHandle;
+  try {
+    if (permHandle.queryPermission) {
+      const current = await permHandle.queryPermission({ mode: 'readwrite' });
+      if (current === 'granted') {
+        activeHandles[slot] = handle;
+        return handle;
+      }
+      if (allowPrompt && permHandle.requestPermission) {
+        const req = await permHandle.requestPermission({ mode: 'readwrite' });
+        if (req === 'granted') {
+          activeHandles[slot] = handle;
+          return handle;
+        }
+      }
+      return null;
+    }
+    activeHandles[slot] = handle;
+    return handle;
+  } catch {
+    return null;
   }
 }
 
@@ -67,7 +117,7 @@ export function generateInvoiceSql(invoice: Invoice): string {
   const lines = [
     `-- Maxim Thermal Engineering — Invoice Backup (${invoice.id})`,
     `-- Generated: ${new Date().toISOString()}`,
-    `INSERT INTO public.invoices (id, invoice_date, customer_name, payment_method, paid_amount, subtotal, total_profit) VALUES ('${escapeSql(invoice.id)}', '${escapeSql(invoice.date)}', '${escapeSql(invoice.customerName)}', '${escapeSql(invoice.paymentMethod)}', ${invoice.paidAmount}, ${invoice.subtotal}, ${invoice.totalProfit});`,
+    `INSERT INTO public.invoices (id, date, due_date, customer_id, customer_name, is_walking, payment_method, paid_amount, subtotal, total_profit, device_name) VALUES ('${escapeSql(invoice.id)}', '${escapeSql(invoice.date)}', ${invoice.dueDate ? `'${escapeSql(invoice.dueDate)}'` : 'NULL'}, '${escapeSql(invoice.customerId)}', '${escapeSql(invoice.customerName)}', ${invoice.isWalking}, '${escapeSql(invoice.paymentMethod)}', ${invoice.paidAmount}, ${invoice.subtotal}, ${invoice.totalProfit}, '${escapeSql(invoice.deviceName ?? 'Main Counter PC')}');`,
   ];
 
   for (const line of invoice.lines) {
@@ -78,44 +128,22 @@ export function generateInvoiceSql(invoice: Invoice): string {
   return lines.join('\n');
 }
 
-export async function recordRollingSnapshot(input: {
-  reason: string;
-  invoiceCount: number;
-  ledgerCount: number;
-  productCount: number;
-  totalValuation: number;
-  latestInvoice?: Invoice;
-}): Promise<BackupSnapshotRecord> {
-  const current = await idbGet<BackupSnapshotRecord[]>(BACKUP_VAULT_KEY, []);
-  const entry: BackupSnapshotRecord = {
-    id: `BKP-${Date.now()}`,
-    createdAt: new Date().toISOString(),
-    reason: input.reason,
-    invoiceCount: input.invoiceCount,
-    ledgerCount: input.ledgerCount,
-    productCount: input.productCount,
-    totalValuation: input.totalValuation,
-    sqlPreview: input.latestInvoice
-      ? generateInvoiceSql(input.latestInvoice)
-      : `-- Snapshot (${input.reason}) @ ${new Date().toISOString()}`,
-  };
-  const updated = [entry, ...current].slice(0, 25);
-  await idbSet(BACKUP_VAULT_KEY, updated);
-
-  if (input.latestInvoice && activeDirectoryHandle) {
-    await writeInvoiceToLinkedFolder(activeDirectoryHandle, input.latestInvoice);
-  }
-
-  return entry;
+async function writeFileToDir(
+  dir: FileSystemDirectoryHandle,
+  filename: string,
+  content: string | Uint8Array
+): Promise<void> {
+  const fh = await dir.getFileHandle(filename, { create: true });
+  const writable = await fh.createWritable();
+  await writable.write(content as unknown as BufferSource | string);
+  await writable.close();
 }
 
-export async function getBackupSnapshots(): Promise<BackupSnapshotRecord[]> {
-  return idbGet<BackupSnapshotRecord[]>(BACKUP_VAULT_KEY, []);
-}
-
-async function writeInvoiceToLinkedFolder(
+async function writeInvoiceArchiveToRoot(
   rootHandle: FileSystemDirectoryHandle,
-  invoice: Invoice
+  invoice: Invoice,
+  pdfBytes: Uint8Array | null,
+  excelBytes: Uint8Array | null
 ): Promise<boolean> {
   try {
     const dt = new Date(`${invoice.date}T00:00:00Z`);
@@ -144,15 +172,10 @@ async function writeInvoiceToLinkedFolder(
     const dDir = await mDir.getDirectoryHandle(dayStr, { create: true });
     const invDir = await dDir.getDirectoryHandle(invoice.id, { create: true });
 
-    const jsonFile = await invDir.getFileHandle(`${invoice.id}.json`, { create: true });
-    const jw = await jsonFile.createWritable();
-    await jw.write(JSON.stringify(invoice, null, 2));
-    await jw.close();
-
-    const sqlFile = await invDir.getFileHandle(`${invoice.id}.sql`, { create: true });
-    const sw = await sqlFile.createWritable();
-    await sw.write(generateInvoiceSql(invoice));
-    await sw.close();
+    await writeFileToDir(invDir, `${invoice.id}.json`, JSON.stringify(invoice, null, 2));
+    await writeFileToDir(invDir, `${invoice.id}.sql`, generateInvoiceSql(invoice));
+    if (pdfBytes) await writeFileToDir(invDir, `${invoice.id}.pdf`, pdfBytes);
+    if (excelBytes) await writeFileToDir(invDir, `${invoice.id}.xlsx`, excelBytes);
 
     return true;
   } catch {
@@ -160,10 +183,129 @@ async function writeInvoiceToLinkedFolder(
   }
 }
 
-export async function saveInvoiceBackupBundle(invoice: Invoice): Promise<'folder' | 'download'> {
-  if (activeDirectoryHandle) {
-    const wrote = await writeInvoiceToLinkedFolder(activeDirectoryHandle, invoice);
-    if (wrote) return 'folder';
+async function generateInvoiceBinaryArtifacts(invoice: Invoice): Promise<{
+  pdfBytes: Uint8Array | null;
+  excelBytes: Uint8Array | null;
+}> {
+  let pdfBytes: Uint8Array | null = null;
+  let excelBytes: Uint8Array | null = null;
+
+  try {
+    const { buildInvoicePdfBytes } = await import('./exportPdf');
+    pdfBytes = buildInvoicePdfBytes(invoice);
+  } catch {
+    // non-fatal fallback if headless canvas/pdf unavailable in test env
+  }
+
+  try {
+    const { buildSingleInvoiceExcelBytes } = await import('./exportExcel');
+    excelBytes = await buildSingleInvoiceExcelBytes(invoice);
+  } catch {
+    // non-fatal fallback
+  }
+
+  return { pdfBytes, excelBytes };
+}
+
+export async function markInvoiceBackedUp(invoiceId: string): Promise<void> {
+  const existing = await idbGet<string[]>(BACKED_UP_INVOICE_IDS_KEY, []);
+  if (!existing.includes(invoiceId)) {
+    await idbSet(BACKED_UP_INVOICE_IDS_KEY, [invoiceId, ...existing].slice(0, 5000));
+  }
+}
+
+export async function sweepUnbackedInvoices(invoices: Invoice[]): Promise<number> {
+  const primary = await resolveDirectoryHandle('primary', false);
+  const secondary = await resolveDirectoryHandle('secondary', false);
+  if (!primary && !secondary) return 0;
+
+  const backedUp = new Set(await idbGet<string[]>(BACKED_UP_INVOICE_IDS_KEY, []));
+  let swept = 0;
+
+  for (const inv of invoices) {
+    if (backedUp.has(inv.id)) continue;
+    const { pdfBytes, excelBytes } = await generateInvoiceBinaryArtifacts(inv);
+    let okAny = false;
+    if (primary && (await writeInvoiceArchiveToRoot(primary, inv, pdfBytes, excelBytes))) {
+      okAny = true;
+    }
+    if (secondary && (await writeInvoiceArchiveToRoot(secondary, inv, pdfBytes, excelBytes))) {
+      okAny = true;
+    }
+    if (okAny) {
+      await markInvoiceBackedUp(inv.id);
+      swept += 1;
+    }
+  }
+  return swept;
+}
+
+export async function recordRollingSnapshot(input: {
+  reason: string;
+  invoiceCount: number;
+  ledgerCount: number;
+  productCount: number;
+  totalValuation: number;
+  latestInvoice?: Invoice;
+}): Promise<BackupSnapshotRecord> {
+  const current = await idbGet<BackupSnapshotRecord[]>(BACKUP_VAULT_KEY, []);
+  const entry: BackupSnapshotRecord = {
+    id: `BKP-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    reason: input.reason,
+    invoiceCount: input.invoiceCount,
+    ledgerCount: input.ledgerCount,
+    productCount: input.productCount,
+    totalValuation: input.totalValuation,
+    sqlPreview: input.latestInvoice
+      ? generateInvoiceSql(input.latestInvoice)
+      : `-- Snapshot (${input.reason}) @ ${new Date().toISOString()}`,
+  };
+  const updated = [entry, ...current].slice(0, 25);
+  await idbSet(BACKUP_VAULT_KEY, updated);
+
+  if (input.latestInvoice) {
+    const primary = await resolveDirectoryHandle('primary', false);
+    const secondary = await resolveDirectoryHandle('secondary', false);
+    if (primary || secondary) {
+      const { pdfBytes, excelBytes } = await generateInvoiceBinaryArtifacts(input.latestInvoice);
+      let wrote = false;
+      if (primary && (await writeInvoiceArchiveToRoot(primary, input.latestInvoice, pdfBytes, excelBytes))) {
+        wrote = true;
+      }
+      if (secondary && (await writeInvoiceArchiveToRoot(secondary, input.latestInvoice, pdfBytes, excelBytes))) {
+        wrote = true;
+      }
+      if (wrote) await markInvoiceBackedUp(input.latestInvoice.id);
+    }
+  }
+
+  return entry;
+}
+
+export async function getBackupSnapshots(): Promise<BackupSnapshotRecord[]> {
+  return idbGet<BackupSnapshotRecord[]>(BACKUP_VAULT_KEY, []);
+}
+
+export async function saveInvoiceBackupBundle(
+  invoice: Invoice
+): Promise<'folder' | 'download'> {
+  const primary = await resolveDirectoryHandle('primary', true);
+  const secondary = await resolveDirectoryHandle('secondary', true);
+
+  if (primary || secondary) {
+    const { pdfBytes, excelBytes } = await generateInvoiceBinaryArtifacts(invoice);
+    let wrote = false;
+    if (primary && (await writeInvoiceArchiveToRoot(primary, invoice, pdfBytes, excelBytes))) {
+      wrote = true;
+    }
+    if (secondary && (await writeInvoiceArchiveToRoot(secondary, invoice, pdfBytes, excelBytes))) {
+      wrote = true;
+    }
+    if (wrote) {
+      await markInvoiceBackedUp(invoice.id);
+      return 'folder';
+    }
   }
 
   const sqlContent = generateInvoiceSql(invoice);

@@ -75,6 +75,7 @@ export const InvoiceView: React.FC<{
   const [paidAmount, setPaidAmount] = useState('');
   const [date, setDate] = useState('2026-12-01');
   const [dueDate, setDueDate] = useState('2026-12-15');
+  const [skuScanInput, setSkuScanInput] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([
     {
       key: 'l-1',
@@ -244,8 +245,49 @@ export const InvoiceView: React.FC<{
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   };
 
+  const handleQuickSkuScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const q = skuScanInput.trim().toLowerCase();
+    if (!q) return;
+    const match =
+      products.find((p) => p.sku.toLowerCase() === q) ??
+      products.find((p) => `${p.sku} ${p.brand} ${p.name} ${p.size}`.toLowerCase().includes(q));
+    if (!match) {
+      onShowToast(`No SKU found matching "${skuScanInput}"`);
+      return;
+    }
+    const existing = lines.find((l) => l.productId === match.id);
+    if (existing) {
+      const nextQty = existing.qty + 1;
+      updateLine(existing.key, {
+        qty: nextQty,
+        weightKg: match.unitMode === 'kg' ? match.kgPerPc * nextQty : existing.weightKg,
+      });
+    } else {
+      setLines((prev) => [
+        ...prev,
+        {
+          key: `l-${Date.now()}`,
+          productId: match.id,
+          godam: 'G1',
+          unitMode: match.unitMode,
+          qty: 1,
+          weightKg: match.kgPerPc,
+          sellRate: match.sellPrice,
+        },
+      ]);
+    }
+    setSkuScanInput('');
+    onShowToast(`Added ${match.brand} ${match.name} (${match.sku})`);
+  };
+
   const handleBuilderSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (document.activeElement?.getAttribute('data-sku-scanner') === 'true') {
+      return;
+    }
     const numericPaid =
       paymentMethod === 'Credit'
         ? Number(paidAmount || 0)
@@ -872,29 +914,45 @@ export const InvoiceView: React.FC<{
               </button>
             </div>
 
-            {/* 1-Click Fast Party & Mode Presets */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="font-semibold text-[var(--text-muted)] mr-1">1-Click Preset:</span>
-              {customers.slice(0, 4).map((c) => {
-                const isCur = customerId === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setCustomerId(c.id);
-                      setPaymentMethod(c.isWalking ? 'Cash' : 'Credit');
-                    }}
-                    className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer transition-colors ${
-                      isCur
-                        ? 'bg-[var(--brand-navy)] text-white'
-                        : 'bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {c.isWalking ? 'Walking (Cash)' : `${c.name} (Khata)`}
-                  </button>
-                );
-              })}
+            {/* 1-Click Fast Party & Mode Presets + Hardware SKU Scanner */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-[var(--text-muted)] mr-1">1-Click Preset:</span>
+                {customers.slice(0, 4).map((c) => {
+                  const isCur = customerId === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setCustomerId(c.id);
+                        setPaymentMethod(c.isWalking ? 'Cash' : 'Credit');
+                      }}
+                      className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer transition-colors ${
+                        isCur
+                          ? 'bg-[var(--brand-navy)] text-white'
+                          : 'bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {c.isWalking ? 'Walking (Cash)' : `${c.name} (Khata)`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] min-w-[200px]">
+                <MagnifyingGlass size={13} className="text-[var(--text-muted)] shrink-0" />
+                <input
+                  type="text"
+                  data-sku-scanner="true"
+                  value={skuScanInput}
+                  onChange={(e) => setSkuScanInput(e.target.value)}
+                  onKeyDown={handleQuickSkuScan}
+                  placeholder="Scan SKU / type code + Enter..."
+                  aria-label="Quick scan or type SKU"
+                  className="w-full bg-transparent text-[11.5px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px]">

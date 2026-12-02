@@ -5,6 +5,38 @@ import './index.css';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 
+// Pre-flight URL & chunk-error recovery ported cleanly without legacy cache pollution
+if (typeof window !== 'undefined') {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('force_update') || params.has('erp_v')) {
+      if ('caches' in window) {
+        void caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))));
+      }
+      params.delete('force_update');
+      params.delete('erp_v');
+      const clean = params.toString() ? `?${params.toString()}` : '';
+      window.history.replaceState(null, '', window.location.pathname + clean + window.location.hash);
+    }
+  } catch {
+    // ignore storage/history errors
+  }
+
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    try {
+      const lastReload = sessionStorage.getItem('maxim_last_chunk_reload');
+      const now = Date.now();
+      if (!lastReload || now - parseInt(lastReload, 10) > 15_000) {
+        sessionStorage.setItem('maxim_last_chunk_reload', String(now));
+        window.location.reload();
+      }
+    } catch {
+      window.location.reload();
+    }
+  });
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

@@ -163,3 +163,54 @@ export async function exportErpWorkbookExcel(input: {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Generates single-invoice Excel (.xlsx) bytes for silent primary + USB archive backup
+ * (without internal Godam or Khata due printed on external copy).
+ */
+export async function buildSingleInvoiceExcelBytes(invoice: Invoice): Promise<Uint8Array> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Maxim Thermal Engineering ERP';
+  const ws = wb.addWorksheet(invoice.id);
+
+  ws.columns = [
+    { key: 'sno', width: 8 },
+    { key: 'item', width: 38 },
+    { key: 'size', width: 16 },
+    { key: 'qty', width: 16 },
+    { key: 'rate', width: 14 },
+    { key: 'amount', width: 18 },
+  ];
+
+  ws.mergeCells('A1:F1');
+  const title = ws.getCell('A1');
+  title.value = 'MAXIM THERMAL ENGINEERING — SALES INVOICE / CHALLAN';
+  title.font = { bold: true, size: 13, color: { argb: 'FF0F2A4D' } };
+  title.alignment = { horizontal: 'center' };
+
+  ws.addRow(['Invoice #:', invoice.id, 'Date:', invoice.date, 'Mode:', invoice.paymentMethod]);
+  ws.addRow(['Customer:', invoice.customerName, invoice.dueDate ? 'Due Date:' : '', invoice.dueDate ?? '', '', '']);
+  ws.addRow([]);
+
+  const hdr = ws.addRow(['S.No', 'Product & Brand', 'Size', 'Qty / Weight', 'Rate (Rs)', 'Amount (Rs)']);
+  hdr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  hdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+
+  invoice.lines.forEach((line, idx) => {
+    ws.addRow([
+      idx + 1,
+      `${line.brand} · ${line.productName}`,
+      line.size,
+      line.unitMode === 'kg' ? `${line.qty} pc (${line.weightKg} kg)` : `${line.qty} pc`,
+      line.sellRate,
+      line.lineTotal,
+    ]);
+  });
+
+  ws.addRow([]);
+  const totalRow = ws.addRow(['', '', '', '', 'GRAND TOTAL', invoice.subtotal]);
+  totalRow.font = { bold: true };
+
+  const buf = await wb.xlsx.writeBuffer();
+  return new Uint8Array(buf);
+}

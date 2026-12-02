@@ -1,8 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { useErpStore } from './store/useErpStore';
 import { getTotalStock } from './engine/inventory';
 import { computeCustomerBalance } from './engine/ledger';
+import { fetchApiHealth, fetchAuthSession, fetchCloudBootstrap } from './lib/apiClient';
+import { sweepUnbackedInvoices, type FullErpBackupPayload } from './utils/autoBackup';
+import { subscribeCrossTabSecurity } from './utils/authSecurity';
 import { MainNavId, TopNav } from './components/TopNav';
 import { FloatingDock } from './components/FloatingDock';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -10,6 +14,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { VersionGate } from './components/VersionGate';
 import { PageHeader } from './components/PageHeader';
 import { AppModals, ModalType } from './components/AppModals';
+import { AuthModal } from './components/AuthModal';
 import { isEditableTarget } from './utils/keyboard';
 
 const DashboardView = lazy(() =>
@@ -62,8 +67,59 @@ function resolveNavFromPath(pathname: string): MainNavId | '404' {
 }
 
 export function App() {
-  const { products, customers, ledgerEntries, approvals, refreshSyncCount, runSyncFlush } =
-    useErpStore();
+  const {
+    products,
+    customers,
+    invoices,
+    ledgerEntries,
+    approvals,
+    hydrateFromCloud,
+    refreshSyncCount,
+    runSyncFlush,
+  } = useErpStore();
+  const queryClient = useQueryClient();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const { data: apiHealth } = useQuery({
+    queryKey: ['api-health'],
+    queryFn: fetchApiHealth,
+    staleTime: 60_000,
+  });
+
+  const { data: authSession, refetch: refetchAuthSession } = useQuery({
+    queryKey: ['auth-session'],
+    queryFn: fetchAuthSession,
+    enabled: apiHealth?.mode === 'neon-postgres',
+    staleTime: 30_000,
+  });
+
+  const { data: cloudSnapshot } = useQuery({
+    queryKey: ['cloud-bootstrap'],
+    queryFn: fetchCloudBootstrap,
+    enabled: apiHealth?.mode === 'neon-postgres' && Boolean(authSession?.email),
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+  });
+
+  useEffect(() => {
+    if (cloudSnapshot) {
+      hydrateFromCloud(cloudSnapshot as Partial<FullErpBackupPayload>);
+    }
+  }, [cloudSnapshot, hydrateFromCloud]);
+
+  useEffect(() => {
+    return subscribeCrossTabSecurity({
+      onRoleChanged: (role, fromDevice) => {
+        useErpStore.setState({ operatorRole: role });
+        toast(`Role synced to ${role.replace('_', ' ')} (${fromDevice})`);
+      },
+      onSessionRevoked: (reason) => {
+        void refetchAuthSession();
+        void queryClient.invalidateQueries({ queryKey: ['cloud-bootstrap'] });
+        toast(reason);
+      },
+    });
+  }, [queryClient, refetchAuthSession]);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const saved = localStorage.getItem('cadra_radiator_theme');
@@ -105,22 +161,24 @@ export function App() {
   useEffect(() => {
     void refreshSyncCount();
     const handleAutoSync = () => {
+      void sweepUnbackedInvoices(invoices);
       if (typeof navigator === 'undefined' || navigator.onLine) {
         void runSyncFlush();
       }
     };
+    handleAutoSync();
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') handleAutoSync();
     };
     window.addEventListener('online', handleAutoSync);
     document.addEventListener('visibilitychange', handleVisibility);
-    const interval = window.setInterval(handleAutoSync, 60_000);
+    const interval = window.setInterval(handleAutoSync, 30_000);
     return () => {
       window.removeEventListener('online', handleAutoSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.clearInterval(interval);
     };
-  }, [refreshSyncCount, runSyncFlush]);
+  }, [invoices, refreshSyncCount, runSyncFlush]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -310,6 +368,8 @@ export function App() {
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onOpenSearch={() => setModal('search')}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        cloudSessionEmail={authSession?.email ?? null}
       />
 
       {/* Mobile & Tablet Horizontal Capsule Strip covering all 9 routes */}
@@ -437,6 +497,18 @@ export function App() {
           onShowToast={showToast}
         />
       )}
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        cloudConnected={apiHealth?.mode === 'neon-postgres'}
+        sessionEmail={authSession?.email ?? null}
+        onAuthUpdated={() => {
+          void refetchAuthSession();
+          void queryClient.invalidateQueries({ queryKey: ['cloud-bootstrap'] });
+        }}
+        onShowToast={showToast}
+      />
 
       <Toaster position="bottom-right" theme={theme} richColors closeButton />
     </div>

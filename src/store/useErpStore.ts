@@ -50,6 +50,7 @@ import {
 } from '../engine/inventory';
 import { computeCashDrawerSummary } from '../engine/ledger';
 import { getRegisteredDeviceName, setRegisteredDeviceName } from '../lib/apiClient';
+import { broadcastSecurityEvent } from '../utils/authSecurity';
 import { enqueueSyncMutation, flushSyncQueue, getPendingSyncQueue } from '../utils/safeSync';
 import { FullErpBackupPayload, recordRollingSnapshot } from '../utils/autoBackup';
 
@@ -231,6 +232,12 @@ interface ErpState {
   toggleScheduleEventDone: (id: string) => void;
   bumpCalendarReminder: (id: string) => void;
   restoreFromBackup: (payload: FullErpBackupPayload) => ActionResult;
+  hydrateFromCloud: (snapshot: Partial<FullErpBackupPayload> & {
+    approvals?: ApprovalItem[];
+    inboundOrders?: InboundOrder[];
+    scheduleEvents?: ScheduleEvent[];
+    ownerAlerts?: OwnerAlert[];
+  }) => void;
   resetDemoData: () => void;
 }
 
@@ -257,7 +264,15 @@ export const useErpStore = create<ErpState>()(
       pendingSyncCount: 0,
       lastBackupAt: null,
 
-      setOperatorRole: (role) => set({ operatorRole: role }),
+      setOperatorRole: (role) => {
+        set({ operatorRole: role });
+        broadcastSecurityEvent({
+          type: 'ROLE_CHANGED',
+          role,
+          deviceName: get().deviceName,
+          ts: Date.now(),
+        });
+      },
 
       setDeviceName: (name) => {
         const clean = setRegisteredDeviceName(name);
@@ -1121,6 +1136,37 @@ export const useErpStore = create<ErpState>()(
           message: `Restored ${payload.invoices.length} invoices and ${payload.products.length} SKUs from backup`,
         };
       },
+
+      hydrateFromCloud: (snapshot) =>
+        set((s) => ({
+          products: snapshot.products && snapshot.products.length > 0 ? snapshot.products : s.products,
+          customers: snapshot.customers && snapshot.customers.length > 0 ? snapshot.customers : s.customers,
+          suppliers: snapshot.suppliers && snapshot.suppliers.length > 0 ? snapshot.suppliers : s.suppliers,
+          invoices: snapshot.invoices && snapshot.invoices.length > 0 ? snapshot.invoices : s.invoices,
+          ledgerEntries:
+            snapshot.ledgerEntries && snapshot.ledgerEntries.length > 0
+              ? snapshot.ledgerEntries
+              : s.ledgerEntries,
+          expenses: snapshot.expenses && snapshot.expenses.length > 0 ? snapshot.expenses : s.expenses,
+          shifts: snapshot.shifts && snapshot.shifts.length > 0 ? snapshot.shifts : s.shifts,
+          approvals: snapshot.approvals && snapshot.approvals.length > 0 ? snapshot.approvals : s.approvals,
+          inboundOrders:
+            snapshot.inboundOrders && snapshot.inboundOrders.length > 0
+              ? snapshot.inboundOrders
+              : s.inboundOrders,
+          scheduleEvents:
+            snapshot.scheduleEvents && snapshot.scheduleEvents.length > 0
+              ? snapshot.scheduleEvents
+              : s.scheduleEvents,
+          ownerAlerts:
+            snapshot.ownerAlerts && snapshot.ownerAlerts.length > 0
+              ? snapshot.ownerAlerts
+              : s.ownerAlerts,
+          openingCash: snapshot.openingCash ?? s.openingCash,
+          openingBank: snapshot.openingBank ?? s.openingBank,
+          openingPayable: snapshot.openingPayable ?? s.openingPayable,
+          startDate: snapshot.startDate ?? s.startDate,
+        })),
 
       resetDemoData: () => {
         set({

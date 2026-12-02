@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Bank, CheckCircle, Coins, Plus, Receipt, ShieldCheck } from '@phosphor-icons/react';
-import { ExpenseRecord } from '../schemas/erpSchemas';
+import { Bank, CheckCircle, Coins, Plus, Printer, Receipt, ShieldCheck } from '@phosphor-icons/react';
+import { ExpenseRecord, ShiftClosing } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { computeCashDrawerSummary } from '../engine/ledger';
+import { ZReportModal } from '../components/ZReportModal';
 
 export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   onShowToast,
@@ -24,6 +25,7 @@ export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> =
   const [shiftOperator, setShiftOperator] = useState('Mubeen Khan (Korangi Counter)');
   const [countedCash, setCountedCash] = useState(() => String(drawer.cashInDrawer));
   const [shiftNote, setShiftNote] = useState('');
+  const [activeZReport, setActiveZReport] = useState<ShiftClosing | null>(null);
 
   const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +56,8 @@ export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> =
     if (res.ok) {
       onShowToast(res.message);
       setShiftNote('');
+      const latestShift = useErpStore.getState().shifts[0];
+      if (latestShift) setActiveZReport(latestShift);
     } else {
       onShowToast(res.error);
     }
@@ -302,23 +306,40 @@ export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> =
                     {s.date} · {s.note}
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-semibold text-[var(--text-primary)]">
-                    Counted Rs {s.countedCash.toLocaleString()}
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <div className="font-semibold text-[var(--text-primary)]">
+                      Counted Rs {s.countedCash.toLocaleString()}
+                    </div>
+                    <div
+                      className={`text-[10.5px] font-semibold ${
+                        s.variance === 0 ? 'text-[var(--accent-emerald)]' : 'text-[var(--brand-crimson)]'
+                      }`}
+                    >
+                      Variance: Rs {s.variance.toLocaleString()}
+                    </div>
                   </div>
-                  <div
-                    className={`text-[10.5px] font-semibold ${
-                      s.variance === 0 ? 'text-[var(--accent-emerald)]' : 'text-[var(--brand-crimson)]'
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => setActiveZReport(s)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
                   >
-                    Variance: Rs {s.variance.toLocaleString()}
-                  </div>
+                    <Printer size={12} />
+                    <span>Z-Report</span>
+                  </button>
                 </div>
               </div>
             ))}
           </div>
         </section>
       </div>
+
+      <ZReportModal
+        shift={activeZReport}
+        drawer={drawer}
+        expenses={expenses}
+        onClose={() => setActiveZReport(null)}
+      />
     </div>
   );
 };

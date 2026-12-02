@@ -11,6 +11,13 @@ export interface OfflineSyncMutation {
 
 const SYNC_QUEUE_KEY = 'maxim_offline_sync_queue_v1';
 
+// Active promise mutex prevents concurrent timer + wake/online sync flushes from overlapping
+let activeFlushPromise: Promise<{
+  flushed: number;
+  remaining: number;
+  status: 'synced' | 'offline' | 'local-only';
+}> | null = null;
+
 export async function getPendingSyncQueue(): Promise<OfflineSyncMutation[]> {
   return idbGet<OfflineSyncMutation[]>(SYNC_QUEUE_KEY, []);
 }
@@ -52,7 +59,7 @@ const KIND_ENDPOINT_MAP: Partial<
   EXPENSE: '/api/erp/expenses',
 };
 
-export async function flushSyncQueue(): Promise<{
+async function performFlush(): Promise<{
   flushed: number;
   remaining: number;
   status: 'synced' | 'offline' | 'local-only';
@@ -90,4 +97,16 @@ export async function flushSyncQueue(): Promise<{
 
   await idbSet(SYNC_QUEUE_KEY, remaining);
   return { flushed, remaining: remaining.length, status: 'synced' };
+}
+
+export async function flushSyncQueue(): Promise<{
+  flushed: number;
+  remaining: number;
+  status: 'synced' | 'offline' | 'local-only';
+}> {
+  if (activeFlushPromise) return activeFlushPromise;
+  activeFlushPromise = performFlush().finally(() => {
+    activeFlushPromise = null;
+  });
+  return activeFlushPromise;
 }

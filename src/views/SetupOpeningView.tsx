@@ -23,6 +23,7 @@ import {
   isDirectoryPickerSupported,
   linkLocalBackupDirectory,
   parseFullErpJsonBackup,
+  sweepUnbackedInvoices,
 } from '../utils/autoBackup';
 
 export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> = ({
@@ -74,7 +75,12 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
   );
   const [openingCost, setOpeningCost] = useState(String(products[0]?.avgCost ?? 0));
   const [snapshots, setSnapshots] = useState<BackupSnapshotRecord[]>([]);
-  const [linkedFolder, setLinkedFolder] = useState<string | null>(() => getLinkedBackupFolderName());
+  const [linkedFolder, setLinkedFolder] = useState<string | null>(() =>
+    getLinkedBackupFolderName('primary')
+  );
+  const [secondaryFolder, setSecondaryFolder] = useState<string | null>(() =>
+    getLinkedBackupFolderName('secondary')
+  );
 
   useEffect(() => {
     void refreshSyncCount();
@@ -328,30 +334,71 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
             </div>
             {linkedFolder && (
               <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Linked Local Folder</span>
+                <span className="text-[var(--text-muted)]">Primary Backup Folder</span>
                 <strong className="text-[var(--accent-blue)]">{linkedFolder}</strong>
+              </div>
+            )}
+            {secondaryFolder && (
+              <div className="flex justify-between">
+                <span className="text-[var(--text-muted)]">Secondary USB Mirror</span>
+                <strong className="text-[var(--accent-emerald)]">{secondaryFolder}</strong>
               </div>
             )}
           </div>
 
           <div className="flex flex-wrap gap-2">
             {isDirectoryPickerSupported() && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await linkLocalBackupDirectory();
-                  if (res.ok && res.name) {
-                    setLinkedFolder(res.name);
-                    onShowToast(`Linked "${res.name}" — invoices auto-save as JSON + SQL`);
-                  } else if (res.error) {
-                    onShowToast(res.error);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
-              >
-                <FolderOpen size={14} />
-                <span>{linkedFolder ? 'Relink PC Backup Folder' : 'Link PC Backup Folder'}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await linkLocalBackupDirectory('primary');
+                    if (res.ok && res.name) {
+                      setLinkedFolder(res.name);
+                      onShowToast(`Primary "${res.name}" linked — auto-saves PDF + XLSX + SQL + JSON`);
+                    } else if (res.error) {
+                      onShowToast(res.error);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
+                >
+                  <FolderOpen size={14} />
+                  <span>{linkedFolder ? 'Relink Primary Folder' : 'Link Primary Folder'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await linkLocalBackupDirectory('secondary');
+                    if (res.ok && res.name) {
+                      setSecondaryFolder(res.name);
+                      onShowToast(`USB Mirror "${res.name}" linked for dual redundancy`);
+                    } else if (res.error) {
+                      onShowToast(res.error);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
+                >
+                  <FolderOpen size={14} />
+                  <span>{secondaryFolder ? 'Relink USB Mirror' : 'Link USB Mirror Folder'}</span>
+                </button>
+                {(linkedFolder || secondaryFolder) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const swept = await sweepUnbackedInvoices(invoices);
+                      onShowToast(
+                        swept > 0
+                          ? `Archived ${swept} invoice(s) as PDF + XLSX + SQL + JSON`
+                          : 'All invoices are already backed up in linked folders'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent-emerald)] text-white text-[11.5px] font-semibold cursor-pointer btn-press"
+                  >
+                    <DownloadSimple size={14} />
+                    <span>Sweep Unbacked Bills</span>
+                  </button>
+                )}
+              </>
             )}
 
             <button

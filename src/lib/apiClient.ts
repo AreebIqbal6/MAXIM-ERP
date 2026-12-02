@@ -59,3 +59,37 @@ export async function postErpMutation(
   });
   return { ok: res.ok, status: res.status };
 }
+
+export async function fetchAuthSession(): Promise<{
+  email: string | null;
+  role: string | null;
+}> {
+  try {
+    const res = await fetch('/api/auth/get-session', {
+      cache: 'no-store',
+      credentials: 'include',
+    });
+    if (!res.ok) return { email: null, role: null };
+    const data = (await res.json()) as { user?: { email?: string; role?: string } } | null;
+    return {
+      email: data?.user?.email ?? null,
+      role: data?.user?.role ?? null,
+    };
+  } catch {
+    return { email: null, role: null };
+  }
+}
+
+export async function fetchCloudBootstrap(): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await fetch('/api/erp/bootstrap', {
+      cache: 'no-store',
+      credentials: 'include',
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { ok?: boolean; data?: Record<string, unknown> };
+    return json.ok && json.data ? json.data : null;
+  } catch {
+    return null;
+  }
+}
