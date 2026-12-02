@@ -85,7 +85,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                 MAXIM THERMAL ENGINEERING
               </div>
               <div className="mt-1 py-0.5 bg-[#0f2a4d] text-white text-[10px] font-bold uppercase tracking-wider">
-                DAILY Z-REPORT / روزانہ شفٹ رپورٹ
+                DAILY Z-REPORT
               </div>
             </div>
 
@@ -109,7 +109,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                 Cash &amp; Bank Reconciliation
               </div>
               <div className="flex justify-between">
-                <span>Cash Inflows / کیش آمد:</span>
+                <span>Cash Inflows:</span>
                 <span>Rs {drawer.cashInflows.toLocaleString()}</span>
               </div>
               <div className="flex justify-between">
@@ -117,7 +117,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                 <span className="text-[#c62828]">-Rs {dayExpensesTotal.toLocaleString()}</span>
               </div>
               <div className="flex justify-between">
-                <span>Bank Balance / بینک:</span>
+                <span>Bank Balance:</span>
                 <span>Rs {shift.bankTotal.toLocaleString()}</span>
               </div>
             </div>

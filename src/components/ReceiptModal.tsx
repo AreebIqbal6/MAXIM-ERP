@@ -77,7 +77,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const sheetRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
   const [layoutMode, setLayoutMode] = useState<'a4' | 'thermal'>('a4');
-  const [bilingual, setBilingual] = useState(false);
 
   const chunks = useMemo(() => {
     if (!invoice) return [];
@@ -199,17 +198,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 80mm Thermal <span className="opacity-65 text-[9.5px] hidden sm:inline">[T]</span>
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setBilingual((b) => !b)}
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                bilingual
-                  ? 'bg-[var(--brand-crimson-soft)] border-[var(--brand-crimson)] text-[var(--brand-crimson)]'
-                  : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
-              }`}
-            >
-              {bilingual ? 'EN + اردو' : 'EN Only'}
-            </button>
           </div>
 
           <button
@@ -410,41 +398,29 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                       {/* 2-Column Bordered Details Grid (Internal Godam & Khata excluded) */}
                       <div className="border-b-2 border-[#0f2a4d] py-2 mb-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">
-                            {bilingual ? 'CUSTOMER / گاہک:' : 'CUSTOMER:'}
-                          </span>
+                          <span className="font-bold text-[#0f2a4d] uppercase">CUSTOMER:</span>
                           <span className="font-semibold text-[#212121]">{invoice.customerName}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">
-                            {bilingual ? 'CITY / شہر:' : 'CITY / TYPE:'}
-                          </span>
+                          <span className="font-bold text-[#0f2a4d] uppercase">CITY / TYPE:</span>
                           <span className="text-[#3b4250]">
                             {customerCity || (invoice.isWalking ? 'Counter Cash' : 'Dealer Party')}
                           </span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">
-                            {bilingual ? 'INVOICE # / بل نمبر:' : 'INVOICE #:'}
-                          </span>
+                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE #:</span>
                           <span className="font-mono font-bold text-[#212121]">{invoice.id}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">
-                            {bilingual ? 'DATE / تاریخ:' : 'INVOICE DATE:'}
-                          </span>
+                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE DATE:</span>
                           <span className="tabular-nums text-[#3b4250]">{invoice.date}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">
-                            {bilingual ? 'PAYMENT / ادائیگی:' : 'PAYMENT MODE:'}
-                          </span>
+                          <span className="font-bold text-[#0f2a4d] uppercase">PAYMENT MODE:</span>
                           <span className="font-semibold text-[#0f2a4d]">{invoice.paymentMethod}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">
-                            {bilingual ? 'TOTAL ITEMS / کل تعداد:' : 'TOTAL ITEMS:'}
-                          </span>
+                          <span className="font-bold text-[#0f2a4d] uppercase">TOTAL ITEMS:</span>
                           <span className="font-semibold text-[#212121] tabular-nums">
                             {invoice.lines.reduce((s, l) => s + l.qty, 0)} pcs
                           </span>
@@ -457,19 +433,19 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                           <thead>
                             <tr className="bg-[#f3f5f8] border-y-2 border-[#0f2a4d] text-[#0f2a4d] font-bold">
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-9">
-                                {bilingual ? 'S.No / نمبر' : 'S.No'}
+                                S.No
                               </th>
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc]">
-                                {bilingual ? 'Product & Size / تفصیل' : 'Product Name & Size'}
+                                Product Name &amp; Size
                               </th>
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-24">
-                                {bilingual ? 'Qty / تعداد' : 'Qty / Wt'}
+                                Qty / Wt
                               </th>
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-22">
-                                {bilingual ? 'Rate / قیمت' : 'Rate'}
+                                Rate
                               </th>
                               <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-26">
-                                {bilingual ? 'Amount / رقم' : 'Amount'}
+                                Amount
                               </th>
                             </tr>
                           </thead>
@@ -524,12 +500,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                             <div className="flex items-end gap-6">
                               <div className="w-40 text-center border-t-2 border-[#0f2a4d] pt-1">
                                 <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
-                                  {bilingual ? 'Receiver Sign / دستخط وصول' : 'Receiver Sign'}
+                                  Receiver Sign
                                 </span>
                               </div>
                               <div className="w-40 text-center border-t-2 border-[#0f2a4d] pt-1">
                                 <span className="text-[9px] font-bold text-[#0f2a4d] uppercase tracking-wider">
-                                  {bilingual ? 'Authorized Sign / مجاز دستخط' : 'Authorized Sign'}
+                                  Authorized Sign
                                 </span>
                               </div>
                             </div>
