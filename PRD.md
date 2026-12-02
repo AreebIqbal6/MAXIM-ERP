@@ -4,156 +4,293 @@
 | Field | Value |
 | :--- | :--- |
 | **Product Name** | Maxim Thermal Engineering — Radiator Factory ERP |
-| **Target Platforms** | Cross-Platform Web PWA (Desktop PC Chrome/Edge + Mobile iOS/Android) |
-| **Current Baseline** | `v1.0.0` (Frontend & Domain Engine Live on Vercel · Supabase Backend Ready for Full Wiring) |
-| **Design Language** | **Invelo Operational Workspace × Maxim Thermal Palette** (`#c62828` Crimson, `#0f2a4d` Navy, `#f3f4f6` Steel Canvas) |
-| **Source Artifacts** | 4-Page Handwritten Factory Spec · Maxim Brand System (`design.md`) · DB Migrations (`supabase/migrations/`) |
+| **Live Production URL** | [https://maximerp.vercel.app/](https://maximerp.vercel.app/) |
+| **Repository** | `https://github.com/AreebIqbal6/RADIATOR-FACTORY-ERP` |
+| **Current Baseline** | `v1.0.0` (Full Invelo × Maxim PWA, Pure Engines, Receipt Engine, Auto-Backup Vault, Zero-Mouse Counter Controls Live) |
+| **Design Palette** | Maxim Thermal Engineering (`#c62828` Crimson, `#0f2a4d` Navy, `#f3f4f6` Steel Canvas, Dark Workshop Mode `#101216`) |
+| **Source Artifacts** | 4-Page Handwritten Factory Spec · `design.md` · `supabase/migrations/001_schema.sql` & `002_rpc_and_rbac.sql` |
 
 ---
 
-## 1. Executive Summary & Handwritten Spec Interpretation
+## 1. Complete Understanding of the 4-Page Handwritten Notes
 
-### 1.1 Exact Business Logic Decoded from the 4-Page Handwritten Document
+Every module and calculation in this ERP comes directly from the 4-page handwritten factory specification (`WhatsApp PDF`):
 
-1. **Multi-Godam (`G1–G5`) Catalog Hierarchy:**
-   - **5 Warehouses / Godams:** `G1`, `G2`, `G3`, `G4`, `G5` tracking live per-location piece counts (`e.g. search "4 Row" 26×25 -> G1: 3, G2: 3, G3: 11`).
-   - **Product Classification:** Grouped strictly by **Company / Brand** (`King`, `Force`, `Superloads`, `Fauji`, `Commando`, `Maxim`), **Category** (`Radiator`, `Tank`, `Hose Pipe` + industrial extensions `Heat Exchanger`, `Oil Cooler`, `Condenser Coil`), **Size** (`26" 2×25`, `23×23`, `Sizes 1–10`, `550mm`), and **Row Spec** (`2 Row`, `3 Row`, `4 Row`, `5 Row`, `Socket`).
-2. **Moving Weighted Average Costing (`maintain avg`):**
-   - Exact worked formula verified from Page 1:
-     - Batch 1 (`28/11`): `8 pcs @ Rs 50,000 = Rs 400,000`
-     - Batch 2 (`29/11`): `10 pcs @ Rs 52,000 = Rs 520,000`
-     - **New Moving Average:** `(400,000 + 520,000) / 18 = Rs 51,111.11 (~Rs 51,111)`
-   - Subsequent sale (`2 pcs @ Rs 53,000 = Rs 106,000`) locks COGS at the purchase-time weighted average cost snapshot, isolating true gross margin (`e.g. sell Rs 50,000 => profit Rs 9,000`, or `sell Rs 53,000 vs avgCost => profit Rs 3,778` / `Rs 6,000` from batch 1).
-3. **Dual-Unit (`Per Pc` vs `Per Kg`) Invoicing & Stocking:**
-   - **Radiators & Hose Pipes:** Added and billed **per piece (`pc`)** (e.g., `Commando 550` Hose Pipe: `10 pcs -> Rs 4,000`).
-   - **Brass & Aluminum Tanks:** Stocked by piece/weight (`add pcs`, e.g., `50 pcs -> 500 kg`), with **invoice billing calculated `per kg` (`weightKg × ratePerKg`)** while deducting the corresponding `qty` (`pcs`) from the warehouse bin.
-4. **Walking Customer vs Named Party Billing + Multi-Godam Fallback:**
-   - Operators choose which Godam (`G1–G5`) supplies each invoice line item.
-   - If the selected Godam has insufficient quantity (e.g., `G1` has `3` pcs while `5` are ordered), the system alerts the operator and performs **sequential fallback splitting** across `G1–G5` (`G1 (3) + G2 (2)`).
-   - **Walking Customer** bills settle immediately (`Cash` or `Bank`, never uncollected Ledger Credit); **Named Parties** post to their **Khata Ledger**.
-5. **Automatic Ledgers (`Receivable`, `Cash`, `Advance`, `Payable`) & Daily Receivable Rule:**
-   - Exact worked example from Page 3:
-     - **Naeem Quetta** billed **Rs 500,000 (`5 lac`)** -> pays installments `120,000` + `80,000` + `50,000` = **Rs 250,000 (`2.5 lac`)** paid -> **Rs 250,000 (`2.5 lac`)** Net Receivable remaining.
-     - **Daily Receivable Formula:** `Daily Receivable = Walking Customer Cash Bills (1.0 lac) + Party Ledger Collections (2.5 lac) = 3.5 lac (Rs 350,000)`.
-   - Includes **Accounts Payable** tracking for raw material vendors (copper/brass rolling mills, alloys).
-6. **Cash Drawer (`cash flows`), Expense Sheet & Opening Balances (`Start Software`):**
-   - Live Cash Drawer reconciliation (`Opening Cash + Cash Invoices + Cash Recoveries − Cash Expenses`) kept strictly separate from **Bank Transfers**.
-   - **Software Onboarding (`Start Software`):** Must capture **Opening Cash, Opening Bank, Opening Payables, and Existing Customer Opening Khata Balances** so the factory transitions cleanly mid-fiscal cycle without losing prior books.
-7. **Evaluation, Forecasting, Customer-Wise Profit & Monthly Executive Summary:**
-   - **Evaluation (`Overall kitna maal hai`):** Live total stock valuation (`Σ units/kg × weightedAvgCost`) overall and broken down per Godam (`G1–G5`).
-   - **Customer-Wise Profit (`Iss customer se monthly kitna kamaya`):** Net gross profit earned per customer over any selected month/window.
-   - **Product Forecasting (`Konsa product kitna bika`):** Visual velocity graphs & hot-product ranking switchable across **Daily / Monthly / Custom Date Range**.
-   - **Monthly Summary:** Consolidated statement combining Revenue, Gross Profit, Expenses, Net Profit, Stock Evaluation, Receivables, Payables, and Top Hot Products.
-8. **Silent/Non-Intrusive Update Notifications:**
-   - Updates propagate via gentle version check notifications (`VersionGate`) rather than abrupt forced reloads mid-invoice.
+### Page 1 — Core Inventory Classification, Invoicing & Weighted Average Costing
+- **Products & Core Sizes:** Margin sketch notes `2×25`, `23×23`, `23×23 13` (radiator core dimensions). Inventory lists major companies/brands: **King** (`sizes 1–10` with `IN price`), **Force**, and **Superloads**.
+- **Invoice Calculation Example:** `e.g. 26" 2×25 (2) × 50,000 = 100,000/-` yielding **`profit: 9,000/-`** based on purchase cost basis.
+- **Worked Moving Weighted Average Formula (`avg`):**
+  - Batch 1 (`28/11`): `8 pcs @ Rs 50,000 = Rs 400,000` (initial stock sold `2 pcs @ Rs 53,000 = Rs 106,000` -> profit `Rs 6,000/-` at `50k` basis).
+  - Batch 2 (`29/11`): `10 pcs @ Rs 52,000 = Rs 520,000`.
+  - Combined formula: `(400,000 + 520,000) / 18 = Rs 51,111` new weighted average cost -> selling `2 pcs @ Rs 53,000 = Rs 106,000` automatically computes margin against `Rs 51,111`.
 
----
+### Page 2 — Multi-Godam (`G1–G5`), Sequential Fallback, Walking Sales & Financial Flows
+- **Multi-Godam (`G1, G2, G3, G4, G5`) Structure:** Stock must be filterable and tracked per Godam (`G1..G5`), organized by **Company names**, **Categories**, and **Sizes**.
+- **`Input prices and maintain avg`:** Entering a new stock batch requires cost input and automatically updates the weighted average cost across all stock.
+- **System Updates (`Not Imp` note):** *"Changes from System Update via notification"* — app releases notify operators gently via a toast/banner instead of forcing disruptive reloads mid-transaction.
+- **Invoice Godam Selection & Fallback Rule:**
+  - *"also for walking customer."* (instant cash counter billing alongside party ledger sales).
+  - *"Option about which Godam is used in our opr. if there isn't enough products, we have option to select another Godam then."* (if `G1` lacks stock for a full order, operators pick or auto-split shortage from `G2..G5`).
+- **Auto-Ledger & Cash Flow Loops:**
+  - `Ledger (auto) -> Receivable, Cash, advance`
+  - `Cash flows (drawer)` tracking `bill`, `bank`, `Walking Customer`, `Payment update`, connected to an **`Expense Sheet`**.
 
-## 2. Strategic Architecture & "Perfection-Grade" Approach
+### Page 3 — Brands/Row Specs, Khata Ledger Math, Daily Receivable & Onboarding
+- **Brands & Rows Tree:**
+  - **King:** `2 ROW`, `3 ROW`, `4 ROW`, `5 ROW`, plus `Socket` and `Commando 550`.
+  - **Fauji:** `4 ROW`, `5 ROW`.
+- **Instant Multi-Godam Stock Search:** Example `search: 4 Row` (`26×25`) shows live quantity split (`G1: 3`, `3`, `11`).
+- **Worked Party Khata + Daily Receivable Math:**
+  - Customer **Naeem Quetta** billed **`5 lac` (`Rs 500,000`)**.
+  - Installment Ledger Recoveries: `1) 120,000` + `2) 80,000` + `3) 50,000` = **`2.5 lac` (`Rs 250,000`)** collected; **`2.5 lac`** balance due.
+  - **Daily Receivable Formula (`D. Rec`):** `Ledger Recoveries (2.5 lac) + Walking Customer Counter Sales (1.0 lac) = 3.5 lac (Rs 350,000)`.
+- **Bottom Requirements Checklist:**
+  - `Account Receivable & Payable` (both customer debtors and supplier/mill creditors)
+  - `Start Software: Current Balance & baad entry start` (capture Opening Cash, Bank, Payable & Party Receivables before day-1 billing)
+  - `Profit Analysis`
+  - `Per kg ya per Quantity` (dual-unit billing)
 
-### 2.1 Why a Dual-Layer Offline-First + ACID Database Approach Is Optimal
-
-In Pakistani manufacturing godams (`Korangi Sec-5`, `Faisalabad`, `Lahore`), billing desks experience intermittent Wi-Fi, peak rush billing, and multi-device usage (owner on mobile, billing clerk on PC counter, storekeeper in warehouse). Relying purely on client memory loses data; relying purely on online API calls halts counter billing when fiber drops.
-
-**The Perfect Architecture:**
-1. **Pure Deterministic Domain Core (`src/engine/`):** Every financial calculation (Weighted Avg Costing, Multi-Godam Fulfillment Allocation, FIFO Invoice Aging, Receivables Health Score, Daily Receivable, Cash Drawer Formula) runs in zero-dependency pure TypeScript functions verified by unit tests (`Vitest`). **Zero math lives inside React JSX.**
-2. **Instant Local-First UI + IndexedDB Vault (`Zustand + idb-keyval + Outbox`):** Every mutation commits optimistically in `<16ms` to IndexedDB (`useErpStore`), writes a rolling backup snapshot (`autoBackup.ts`), optionally writes direct JSON snapshots to a linked PC folder (`showDirectoryPicker`), and enqueues the mutation in `safeSync.ts`.
-3. **Authoritative PostgreSQL ACID Backend (`Supabase + PL/pgSQL RPCs + RLS`):** When online (and authenticated via Supabase Auth), queued mutations flush sequentially to Postgres stored procedures (`FOR UPDATE` row-level locks) that prevent negative stock race conditions across concurrent godam clerks and enforce **append-only immutable ledger rows** (`BEFORE UPDATE OR DELETE` trigger blocks tampering).
-4. **Invelo Operational Workspace UI (`TopNav Capsule`, `Approvals`, `Calendar`, `Invoice Desk`):** Reduces cognitive clutter by pairing macro KPIs (`Receivables Health`, `Unpaid Aging Bar`) with zero-scroll master-detail workflows, keyboard navigation (`Ctrl+K`), reversible toast `Undo` actions, A4 + 80mm thermal receipts, and WhatsApp dispatch.
+### Page 4 — Forecasting, Dual-Unit Tanks vs Hose Pipes, Evaluation, Customer Profit & Search
+- **`Product Forecasting`:** *"Graphical Visual -> konsa product kitna bika and per day / monthly / custom."*
+- **`Tanks & HP` (Dual-Unit Mechanics):**
+  - **Tanks (`kg` billing):** *"add pcs"* (`50 pcs -> 500 kg` example) for stock bins, then invoice **`pcs + per kg (price -> per kg)`** so inventory deducts pieces while billing charges exact weight (`weightKg × sellRate`).
+  - **Hose Pipe (`pc` billing):** e.g., `Commando 550 pc · sell -> 10 pc -> 4,000/-`.
+- **`Evaluation`:** *"Overall kitna maal hai -> amount"* (aggregate PKR stock value across all batches & godams).
+- **`Profit analysis - Customer Wise`:** *"iss customer se monthly kitna kamaya"* (exact gross profit earned per customer per month).
+- **`Monthly Summary`:** Consolidated dashboard/report of *Profits, Expense, Evaluation, Receivable & Payables, Forecasting (Hot products)*.
+- **`Search: filter by`:** Simultaneous filtering by `Brand Name`, `Size`, and `Categories`.
 
 ---
 
-## 3. Target User Personas & RBAC Permission Matrix
+## 2. How We Plan to Solve the Problem Professionally
 
-| Role (`user_roles.role`) | Primary Workspace | Allowed Actions | Restricted Actions |
-| :--- | :--- | :--- | :--- |
-| **`owner` (Director)** | Mobile + Desktop Overview, Approvals, Reporting | Full read/write across `G1–G5`, approve/reject discounts/expenses/write-offs, edit opening balances, manage RBAC users, view net margins & profit | N/A |
-| **`manager` (Plant Manager)** | Desktop Overview, Godams `G1–G5`, Approvals | Stock intake, transfers, invoices, ledger payments, expenses, shift closing, submit/approve operational transfers | Cannot delete audit ledgers or reassign Owner role |
-| **`billing_clerk` (Counter)** | Invoice Desk, Ledgers, Cash Drawer | Create `pc`/`kg` invoices, collect party khata installments, print A4/80mm receipts, send WhatsApp bills, close shift Z-report | Cannot alter opening balances, approve own discounts, or write off godam stock |
-| **`godam_keeper` (Warehouse)** | Godams `G1–G5`, Calendar Inbound, Transfer Modal | View bin matrices (`Used`/`Free`/`Inbound`), receive arriving `INB-*` batches, submit stock transfer or damage write-off approval requests | Cannot view party profit margins or modify financial ledger entries |
-
----
-
-## 4. Functional Requirements by Module
-
-### FR-1: Overview Command Center (`/`)
-- **FR-1.1:** Render real-time Hero **Billed & Collected Spline Chart** switchable across `30 days`, `6 months`, and `12 months` alongside interactive hover breakdowns.
-- **FR-1.2:** Compute live **Receivables Health Score (`0–100`)** displaying status band (`Healthy` / `Good` / `Watch` / `Critical`), **Days to clear khata**, **Collection rate (%)**, and **Overdue bills (>14 days)**.
-- **FR-1.3:** Provide an interactive **Next Up** priority checklist linking directly to overdue customer ledgers, pending approvals, or arriving `G1–G5` shipments.
-- **FR-1.4:** Surface 4 actionable KPI bento tiles (`Cash in Drawer & Bank`, `Receivables Across Parties`, `Inbound Batches ETA`, `Waiting for Owner Approval`), **Top Wholesale Parties** proportional bars, **5-Godam (`G1–G5`) unit/value snapshot cards**, and a **9-Week Dispatch Activity Dot Matrix**.
-
-### FR-2: Owner Approvals Engine (`/approvals`)
-- **FR-2.1:** Queue operational exceptions across 4 categories: `Discount` (`DSC-*`), `Expense` (`EXP-*`), `Write-off` (`WRF-*`), and `Transfer` (`TRF-*`).
-- **FR-2.2:** Support `Waiting on you` and `Decided` tabs with live count badges, combined PKR exposure metric, and type filter chips.
-- **FR-2.3:** Clicking **Approve** atomically applies side effects (`Expense -> Cash/Expense Sheet`, `Transfer -> Move G1..G5 stock`, `Write-off -> Deduct damaged qty`, `Discount -> Post Ledger credit note`) and fires a toast with a reversible **Undo** action (`undoApprovalDecision`).
-- **FR-2.4:** Provide `+ Submit Request` form validated via Zod (`CreateApprovalSchema`) for clerks and godam keepers.
-
-### FR-3: Plant & Financial Calendar (`/calendar`)
-- **FR-3.1:** Render interactive `Month` calendar grid (`Mon–Sun`) and `Agenda` list view with colored category dots (`Invoices due`, `Inbound batches`, `Collections`, `Tax & Stock-take`).
-- **FR-3.2:** Automatically project `InboundOrder` ETAs (`INB-201..203`) alongside manual `ScheduleEvent` entries.
-- **FR-3.3:** Clicking any day populates the **Day Inspector Panel** with contextual actions: **Receive into Godam**, **Remind (WhatsApp pre-fill + counter increment)**, **Open in Invoice Desk**, or **Mark done**.
-
-### FR-4: Invoice Desk & Dual-Unit Multi-Godam Builder (`/invoices`)
-- **FR-4.1:** Top **Total Unpaid** bento card showing 4-segment proportional bar (`Settled`, `Current`, `8–15d Aging`, `16d+ Overdue`), overdue PKR total, open current bills, and average days to settle.
-- **FR-4.2:** Master-Detail **Invoice Desk**: searchable/filterable left queue (`All`, `Overdue`, `Partial`, `Paid`) synchronized with a right-hand detail sheet displaying the **5-step Lifecycle Stepper** (`Created -> Dispatched -> Delivered -> Due -> Paid`), line items, and inline **Record Payment** drawer.
-- **FR-4.3:** **New Invoice Builder**:
-  - Toggle `Walking Customer` (Cash/Bank only) vs `Named Party` (Cash/Bank/Credit + Advance).
-  - Support `Per Pc` and `Per Kg` (`weightKg × sellRate`) per line item.
-  - Display live **Multi-Godam Fallback Alert** and split shortages automatically across `G1–G5` if primary bay lacks quantity.
-  - Snapshot exact `avgCost` per invoice line so later purchase price changes never rewrite historical profit.
-- **FR-4.4:** **Maxim-Branded Print & Export Engine (`ReceiptModal.tsx`):**
-  - Paginated **A4 Invoice** & **80mm Thermal Slip** toggle.
-  - Maxim cutout logo + centered watermark, Code-128 style vector barcode, `QRCodeSVG` verification code, `number-to-words` **Amount in Words (PKR)**, Previous/Net Khata balance summary, dual signature lines, `Download PDF`, `Print`, `SQL/JSON Backup`, and 1-click **WhatsApp** bill text.
-
-### FR-5: Multi-Godam Inventory (`G1–G5`), Weighted Avg Costing & Intake (`/stock`)
-- **FR-5.1:** Search & multi-filter catalog by **Brand** (`King`, `Force`, `Superloads`, `Fauji`, `Commando`, `Maxim`), **Category**, **Core Size / Row Spec**, and **Godam (`G1–G5`)**, showing 5-square per-SKU availability heatstrips and stock valuation (`Overall kitna maal hai`).
-- **FR-5.2:** **Godams (`G1–G5`) Bin Matrix View:** Visual bay utilization grids (`Used`, `Free`, `Inbound` 3-state dots) with category filter tabs, top SKUs per warehouse, and 1-click **Receive Inbound Batch** action.
-- **FR-5.3:** **Stock Intake & New SKU:** Recalculates `avgCost` atomically via Moving Weighted Average formula with live before/after preview before saving.
-- **FR-5.4:** **Inter-Godam Transfer (`AppModals`):** Atomic stock movement between any two distinct godams (`G1–G5`) guarded by Zod validation.
-
-### FR-6: Auto-Ledgers, Customer Khata & Supplier Payables (`/ledgers`)
-- **FR-6.1:** Real-time Party Khata cards and statement ledger updating automatically on every invoice, cash recovery, bank installment, or customer advance.
-- **FR-6.2:** Track **Accounts Payable** for factory vendors (`Pak Copper & Brass Rolling Mills`, `Sargodha Industrial Alloys`) and record supplier settlements.
-- **FR-6.3:** Enforce 10-dot settlement cadence strips and WhatsApp Khata balance reminders.
-
-### FR-7: Cash Drawer, Expenses & Shift Z-Report (`/cash`)
-- **FR-7.1:** Live separation of **Cash Drawer** (`Cash Bills + Cash Recoveries − Cash Expenses + Opening Cash`) and **Bank Account**.
-- **FR-7.2:** Categorized Factory Expense logging (`Factory Labor`, `Electricity & Fuel`, `Freight & Cartage`, `Materials & Consumables`, `Rent & Overhead`).
-- **FR-7.3:** End-of-day **Shift Z-Report Closing**: logs expected cash vs physical counted cash, computes exact over/short variance, and persists shift sign-offs.
-
-### FR-8: Analytics, Customer Profit, Forecasting & Exports (`/reporting`)
-- **FR-8.1:** **Customer-Wise Profit Ranking** filtered by month (`iss customer se monthly kitna kamaya`).
-- **FR-8.2:** **Product Velocity & Hot Product Forecasting** filterable across Daily, Monthly, and Custom Start/End dates.
-- **FR-8.3:** Monthly Executive Financial Summary + lazy-loaded multi-sheet **Excel Workbook (`.xlsx`)** and **CSV** exports.
-
-### FR-9: Opening Setup, Backup Vault & Version Gate (`/setup`)
-- **FR-9.1:** Edit Opening Cash, Bank, Payable & Start Date balances and create new Party accounts with opening receivable (`Start Software`).
-- **FR-9.2:** Role switcher (`owner`, `manager`, `billing_clerk`, `godam_keeper`), manual cloud outbox sync status, and Rolling Backup Vault (`recordRollingSnapshot`, PC Folder auto-save via `showDirectoryPicker`, and full `.json` vault export).
-- **FR-9.3:** Non-intrusive update banner checking `/version.json` against client version (`VersionGate.tsx`).
+### 2.1 Four-Pillar Engineering Strategy
+1. **Pure Deterministic Financial Kernel (`src/engine/`):**
+   - Zero accounting math lives inside React JSX. Weighted average costing (`costing.ts`), multi-godam fulfillment planning (`inventory.ts`), khata balances + daily receivables + cash drawer equations (`ledger.ts`), and customer profitability / FIFO invoice aging / receivables health scoring (`analytics.ts`) live in pure TypeScript modules tested automatically via `Vitest`.
+2. **Offline-First Resilience (`IndexedDB + Outbox + Auto-Backup Vault`):**
+   - Counter billing in Korangi, Faisalabad, or Lahore godams cannot stall if internet drops. Every invoice, batch intake, transfer, expense, and approval commits instantaneously to **IndexedDB (`idb-keyval` + Zustand)**, saves a rolling recovery snapshot (`autoBackup.ts`), optionally writes individual `.json` + `.sql` files to a linked Windows/Mac folder via File System Access (`showDirectoryPicker`), and queues cloud mutations in `safeSync.ts` to auto-flush on reconnect.
+3. **Zero-Mouse / Minimal-Click Counter Terminal UX:**
+   - Busy billing counters run 5× faster with keyboards than mice. Global shortcuts (`Ctrl+K` / `/`, `Alt+1..9`, `Alt+N`, `Alt+T`, `?`), `Invoice Desk` keys (`J/K`, `R`, `P`, `N`), `New Invoice Builder` flows (`1-Click Party Presets`, `F2` Add Line, `Ctrl+Enter` Post & Print), `Receipt Modal` keys (`T` 80mm toggle, `P` print, `D` PDF, `Esc`), `Approvals` card hotkeys (`J/K`, `A`, `X`), and `Ledger` `Quick Fill` chips eliminate repetitive clicks.
+4. **Authoritative Multi-Device Backend Roadmap (`Supabase PostgreSQL ACID RPCs + RLS`):**
+   - Database tables & strict RLS policies exist in [001_schema.sql](file:///C:/Users/ESHOP/.gemini/antigravity/scratch/RADIATOR-FACTORY-ERP/supabase/migrations/001_schema.sql) and [002_rpc_and_rbac.sql](file:///C:/Users/ESHOP/.gemini/antigravity/scratch/RADIATOR-FACTORY-ERP/supabase/migrations/002_rpc_and_rbac.sql) (including `FOR UPDATE` stock locks and append-only `ledger_entries` triggers).
+   - **Next Production Backend Milestone (`Migration 003 + Auth`):**
+     - Expand Postgres `products.category` CHECK constraint to match all 6 Zod categories (`Heat Exchanger`, `Oil Cooler`, `Condenser Coil`).
+     - Add Postgres tables & RLS for `approvals` and `schedule_events`.
+     - Wire real Supabase Auth sign-in (`user_roles` DB lookup) and map `safeSync.ts` directly to idempotent `supabase.rpc(...)` calls when `VITE_SUPABASE_URL` is provided.
 
 ---
 
-## 5. Non-Functional Requirements, Security & Production Gaps to Complete Next
+## 3. Operator Personas & RBAC Matrix
 
-### 5.1 Security & Data Integrity Controls
-- **HTTP Hardening (`vercel.json`):** Strict Content-Security-Policy (`frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`), HSTS preload (`max-age=63072000`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`.
-- **Database Integrity (`supabase/migrations/`):** PostgreSQL Row-Level Security (RLS) on every table, `FOR UPDATE` transactional locks on godam stock deductions, and immutable `ledger_entries` append-only trigger (`NO UPDATE / DELETE`).
-- **Client Validation:** All state mutations pass `Zod` schemas before entering state or IndexedDB.
+| Role (`user_roles.role`) | Scope | Permissions |
+| :--- | :--- | :--- |
+| **`owner`** | All Plants (`G1–G5`) | Full access to Overview, Approvals sign-off, Profit/Evaluation reports, Opening Setup, Excel exports, and User Role management |
+| **`manager`** | Plant & Warehouses | Stock intake, G1–G5 transfers, invoicing, khata payments, expenses, shift closing, and approval submission |
+| **`billing_clerk`** | Counter Desk | Invoice Desk & Builder (`pc`/`kg`), A4/80mm receipts, WhatsApp dispatch, customer collections, Shift Z-Report (Excel workbook & Profit margins restricted by role) |
+| **`godam_keeper`** | Warehouse Floor | Bay Bin Matrices (`G1–G5`), inbound batch receipt, stock transfers, and damage write-off requests |
 
-### 5.2 Remaining Backend Wiring Phase (Path to Full Multi-Device Production Perfection)
-While the full UI/UX, domain math engines, PWA offline storage, receipts, tests, and local backup vault are **live today (`v1.0.0`)**, turning this into a multi-user cloud-synchronized production platform requires one clean backend wiring phase (**Migration `003` + Supabase Auth**):
-1. **Supabase Auth Screen & Session Bootstrap:** Replace the Setup-screen local role selector with real Supabase email/OTP login + `user_roles` session hydration in production.
-2. **Migration `003_sync_invelo_modules.sql`:**
-   - Expand `products.category` CHECK constraint in Postgres from `('Radiator', 'Tank', 'Hose Pipe')` to include `'Heat Exchanger'`, `'Oil Cooler'`, `'Condenser Coil'`.
-   - Create `approvals` and `schedule_events` tables with RLS policies (`owner`/`manager` approval authority vs `clerk`/`keeper` request insertion).
-   - Map `safeSync.ts` mutation types (`INVOICE`, `PAYMENT`, `EXPENSE`, `STOCK_INTAKE`, `TRANSFER_GODAM`, `APPROVAL_DECISION`) to real `supabase.rpc(...)` calls instead of queued demo acks when `VITE_SUPABASE_URL` is configured.
-3. **Full Vault Restore UI & Shift Conflict Resolution:** Add idempotent client UUIDs (`client_tx_id UNIQUE`) in `invoices` and `ledger_entries` so offline reconnect never duplicates a synced bill, plus a `Restore Vault (.json)` importer in Setup.
+---
+
+## 4. Complete Module, Tab & Button-by-Button Functional Specification
+
+Every single route, modal, tab, and clickable button implemented in the software is documented below:
+
+### 4.1 Global Navigation Shell, Docks & Modals
+
+#### Top Header Capsule (`TopNav.tsx`)
+| Control / Button | Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **Maxim Logo (`MT` Brand Cutout)** | Top-left header | Navigates cleanly to `/` (`Overview` Dashboard). Automatically switches between light cutout (`/brand/maxim-logo-cutout.png`) and dark header lockup (`/brand/maxim-logo-dark.png`). |
+| **Capsule Icon Pills (`Overview`, `Approvals`, `Calendar`, `Invoices`, `Godams`, `Ledgers`, `Cash`, `Reports`)** | Center dark navy capsule | Switches active module (`/`..`/reporting`) with GSAP `slidePill` crimson highlight animation and live notification count badges (`Approvals` pending count, `Godams` low-stock SKUs, `Ledgers` open receivables). |
+| **`New Invoice` CTA Button** | Top-right capsule bar | Immediately opens `/invoices` straight on the **`New Invoice Builder`** tab with customer input focused (`Alt+N`). |
+| **`Search` MagnifyingGlass Button (`xl:hidden`)** | Top-right utility cluster | Opens the Global Command Palette modal (`Ctrl+K` or `/`). |
+| **`Toggle theme` Sun/Moon Button (`xl:hidden`)** | Top-right utility cluster | Toggles Light mode (`#f3f4f6`) ↔ Workshop Dark mode (`#101216`) and persists to `localStorage`. |
+| **`Notifications` Bell Button** | Top-right utility cluster | Opens dropdown popover showing clickable deep links to pending approvals (`/approvals`), low-reorder SKUs (`/stock`), and open party receivables (`/ledgers`), plus **`Close`** button. |
+| **`MT` Setup Avatar Button** | Top-right corner | Navigates directly to `/setup` (**Opening Setup, RBAC & Backup Vault**). Turns Crimson when active. |
+
+#### Left Floating Dock (`FloatingDock.tsx` — Desktop `xl+`) & Mobile Bar (`MobileBottomNav.tsx`)
+| Control / Button | Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Search (Ctrl+K or /)`** | Floating Dock (`xl+`) | Opens Command Search modal. |
+| **`New Invoice (Alt+N)`** | Floating Dock (`xl+`) | Opens `/invoices` → **`New Invoice Builder`**. |
+| **`Transfer Stock (Alt+T)`** | Floating Dock (`xl+`) | Opens the **Transfer Stock Between Godams (`G1–G5`)** modal. |
+| **`Dark Mode` / `Light Mode`** | Floating Dock (`xl+`) | Toggles Dark/Light theme. |
+| **`5 Godams (Alt+5)`** | Floating Dock (`xl+`) | Navigates directly to `/stock` with **`Godams (G1–G5)` Bin Matrix** active. |
+| **`Keyboard Shortcuts (?)`** | Floating Dock (`xl+`) | Opens the full **Keyboard-First Counter Controls** overlay. |
+| **Mobile Sticky Dock (`Overview`, `Approvals`, `+ Invoice`, `Calendar`, `Godams`) + Top Horizontal Strip** | Bottom & Top on `< lg` screens | Provides thumb-zone navigation (`44px+` touch targets) + horizontal pill strip covering all 9 routes without page overflow. |
+
+#### Global Modals (`AppModals.tsx` & `VersionGate.tsx`)
+| Control / Button | Where | Exact Action Performed |
+| :--- | :--- | :--- |
+| **Command Search Items + Close (`×`)** | `modal === 'search'` | Keyboard (`↑`/`↓` + `Enter`) or click jumps straight to any matching SKU (`/stock`), Customer Ledger (`/ledgers` pre-filtered), Invoice (`/invoices` pre-selected), or Quick Action. |
+| **`Confirm Transfer` / `Cancel [Esc]`** | `modal === 'transfer'` | Validates source ≠ destination Godam and sufficient stock, deducts `fromGodam`, credits `toGodam`, queues sync, and closes modal. |
+| **Shortcut Guide Close (`×` / `Esc`)** | `modal === 'shortcuts'` | Closes hotkey cheat-sheet modal. |
+| **`Maxim ERP vX.X.X Ready — Tap to Update`** | `VersionGate.tsx` bottom pill | Appears automatically if `/version.json` publishes a newer release; updates Service Worker registrations and performs cache-busting reload cleanly. |
+
+---
+
+### 4.2 Module 1 — Overview Command Center (`/` · `DashboardView.tsx`)
+| Control / Button | Section | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Transfer Godam`** | Header CTA | Opens **Transfer Stock Between Godams** modal. |
+| **`Create an invoice`** | Header Primary CTA | Opens **`New Invoice Builder`** directly. |
+| **`30 days` \| `6 months` \| `12 months`** | Hero Spline Card | Switches chart dataset (`Weekly` vs `6-Month` vs `12-Month Rolling`) in `RevenueCostSpline` with interactive hover tooltip. |
+| **Godam Snapshot Cards (`G1`, `G2`, `G3`, `G4`, `G5`)** | Base of Hero Card | Shows live pieces & valuation per warehouse; clicking any card navigates directly to **`Godams (G1–G5)`** view. |
+| **`Aging >`** | `Receivables health` Card | Deep-links straight to `/invoices` on the **`Aging (AR)`** tab. |
+| **`Next up` Task Checkboxes & Arrow (`→`) Buttons** | `Next up` Checklist | Clicking task text toggles strike-through completion; clicking the circular arrow (`→`) navigates straight to the relevant action view (`Ledgers`, `Approvals`, `Calendar`/`Stock`). |
+| **`Drawer`** | Bento Tile #1 | Navigates to `/cash` (**Cash Drawer & Shift Z-Report**). |
+| **`Open board`** | Bento Tile #2 | Navigates to `/ledgers` (**Auto-Ledgers**). |
+| **`Schedule`** | Bento Tile #3 | Navigates to `/calendar` (**Plant Calendar**). |
+| **`Review`** | Bento Tile #4 | Navigates to `/approvals` (**Approvals Queue**). |
+| **`All parties >` & Each Party Bar Row** | `Top wholesale parties` | Clicking a party row opens `/ledgers` **pre-filtered to that customer** and selects them for collection; **`All parties >`** opens all ledgers. |
+| **`Forecast >`** | `Cash flow & 9-week cadence` | Navigates to `/reporting` (**Reporting & Forecasting**). |
+| **`Collect`** | `Coming in` rows | Opens `/ledgers` **pre-selected to that party** so cash/bank recovery can be posted immediately. |
+| **Clickable Dispatch Invoice Rows** | `Plant activity` | Clicking any row opens `/invoices` on **`Invoice desk`** with **that exact invoice selected**. |
+
+---
+
+### 4.3 Module 2 — Owner Approvals Queue (`/approvals` · `ApprovalsView.tsx`)
+| Control / Button | Section | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Waiting on you` \| `Decided`** | Header Segment Tabs | Switches between pending requests and already-decided audit history. |
+| **`Submit Request`** | Header Primary CTA | Opens the **New Approval Request** modal. |
+| **`All` \| `Discount` \| `Expense` \| `Write-off` \| `Transfer`** | Filter Pills | Filters visible cards by request category with live item counts. |
+| **`Reject [X]`** | Pending Approval Card | Marks item `'rejected'`, logs timestamp, triggers rolling snapshot backup, and pops Sonner toast with reversible **`Undo`**. |
+| **`Approve [A]`** | Pending Approval Card | Atomically executes real business impact (`Expense -> posts Expense voucher`, `Transfer -> moves G1–G5 stock`, `Write-off -> deducts damaged pcs`, `Discount -> posts Ledger credit note`), updates card to `Approved`, and pops Sonner **`Undo`** toast. |
+| **`Reopen`** | Decided Card | Calls `undoApprovalDecision(id)` cleanly reversing expense/stock/ledger side effects and returning card to pending queue. |
+| **`Queue for Approval` / `Cancel` / `×`** | `New Approval Request` Modal | Validates inputs via `CreateApprovalSchema` (`Zod`) and prepends a new coded request (`DSC-*`, `EXP-*`, `WRF-*`, `TRF-*`) to the pending queue. |
+
+---
+
+### 4.4 Module 3 — Plant & Financial Calendar (`/calendar` · `CalendarView.tsx`)
+| Control / Button | Section | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Month` \| `Agenda`** | Header View Switcher | Toggles between interactive 7-column calendar grid and chronological Agenda list (`V` hotkey). |
+| **`Schedule Event` / Day `+` Icon Button** | Header / Day Inspector | Opens **Schedule Factory Event** modal (auto-filled with clicked day's date when opened via Day `+`). |
+| **`All` \| `Invoices due` \| `Inbound batches` \| `Collections` \| `Tax & Stock-take`** | Colored Category Dots Bar | Filters calendar cells & Agenda rows by operational category. |
+| **`Today` / `<` (Prev Month) / `>` (Next Month)** | Calendar Controls | Jumps back to active plant date (`2026-12-01`) or steps months cleanly. |
+| **Clickable Day Cells** | Calendar Grid | Selects any date (`selectedIso`) and populates the Right-Hand Day Inspector panel. |
+| **`Receive into G1–G5`** | Day Inspector (`inbound_batch`) | Atomically receives an in-transit shipment into target Godam stock (`receiveInboundOrder`), recalculating Weighted Avg Cost! |
+| **`Remind (N)` → `Open WhatsApp`** | Day Inspector & Agenda | Increments `reminderCount`, fires Sonner toast with **`Open WhatsApp`** pre-filled party payment message. |
+| **`Open Desk`** | Day Inspector (`invoice_due`) | Jumps straight to `/invoices` (**Invoice Desk**). |
+| **`Mark done` / `Done`** | Day Inspector | Toggles event completion status (`open` ↔ `done`). |
+| **`Save Event` / `Cancel` / `×`** | `Schedule Factory Event` Modal | Validates via `CreateScheduleEventSchema` and saves event directly into IndexedDB store + selects that date. |
+
+---
+
+### 4.5 Module 4 — Invoices Desk, New Invoice Builder & Receipt Modal (`/invoices` · `InvoiceView.tsx` & `ReceiptModal.tsx`)
+
+#### Invoice Workspace Controls (`InvoiceView.tsx`)
+| Control / Button | Tab / Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Export`** | Header | Dynamically imports `ExcelJS` (`exportErpWorkbookExcel`) and downloads formatted 4-sheet `.xlsx` workbook. |
+| **`New invoice`** | Header Primary CTA | Switches immediately to **`New Invoice Builder`** tab. |
+| **`Invoice desk` \| `New Invoice Builder` \| `Aging (AR)` \| `Reminders`** | `SlidingTabs` | Switches between master-detail desk, multi-godam billing form, aging ledger, and WhatsApp reminder queue. |
+| **`all` \| `overdue` \| `partial` \| `paid` + Search `/` + Invoice Queue Cards** | Desk Left Queue | Filters and selects bills (`J`/`ArrowDown`, `K`/`ArrowUp`) synchronizing the right Detail Sheet. |
+| **`WhatsApp`** | Desk Right Detail Sheet | Opens `api.whatsapp.com/send` with itemized Maxim invoice text & party phone number. |
+| **`Receipt / PDF [R]`** | Desk Right Detail Sheet | Opens the paginated **`ReceiptModal`** (`INV-XXXX`) with Barcode, Maxim Cutout Logo, QR Code, Amount in Words & Khata balance. |
+| **`Record payment [P]` → `Post Installment` / `Cancel`** | Desk Right Detail Sheet | Opens inline settlement form pre-filled with due balance; submitting posts Cash/Bank ledger credit directly to `ledgerEntries` & Cash Drawer. |
+| **`1-Click Preset` (`Walking (Cash)`, `Naeem Quetta (Khata)`, etc.)** | Builder Top Bar | Sets customer account and appropriate payment mode (`Cash` or `Credit`) in **one click**. |
+| **`Add Line [F2]`** | Builder Header | Appends a new radiator/tank/hose-pipe draft line defaulting to available catalog SKU & Godam. |
+| **`Trash` (`Remove line`)** | Draft Line Row | Removes line item (available whenever `lines.length > 1`). |
+| **`Post Invoice [Ctrl+Enter]`** | Builder Footer | Validates quantities against `G1–G5` (splitting shortages via Multi-Godam fallback if needed), snapshots `avgCost`, creates invoice + ledger entries + auto-backup snapshot, and immediately opens **`ReceiptModal`**. |
+| **`Follow up`** / **`Send Khata Reminder`** | `Aging (AR)` / `Reminders` Tabs | Launches pre-filled WhatsApp khata collection notice for overdue party balances. |
+
+#### Printable & Export Receipt Engine (`ReceiptModal.tsx`)
+| Control / Button | Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`A4 Invoice` \| `80mm Thermal [T]`** | Modal Top-Left Toggle | Switches seamlessly between paginated A4 Corporate Tax/Challan layout (22 items p.1, 34 p.2+, barcode, QR, watermark, dual signatures) and 80mm thermal slip (`302px` monospace). |
+| **`WhatsApp`** | Modal Toolbar | Launches WhatsApp with itemized bill + previous balance + net khata balance due. |
+| **`PDF [D]`** | Modal Toolbar | Dynamically imports `html-to-image` + `jsPDF` (`exportReceiptElementToPdf`) and downloads `Maxim-Thermal-INV-XXXX.pdf`. |
+| **`SQL Backup`** | Modal Toolbar | Saves `INSERT INTO public.invoices` SQL + JSON recovery bundle into linked PC Backup folder (`MAXIM_ERP_BACKUP/ORDERS/...`) or downloads `.sql`. |
+| **`Print [P]`** | Modal Toolbar | Triggers clean `@media print` browser print (strips all UI chrome, leaving crisp white paper A4/thermal output). |
+| **Close (`×` / `Esc`)** | Modal Top-Right | Closes receipt modal cleanly. |
+
+---
+
+### 4.6 Module 5 — Stock Valuation, Search & 5 Godams (`G1–G5`) (`/stock` · `InventoryView.tsx` & `GodamsView.tsx`)
+| Control / Button | Tab / Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Stock & Valuation` \| `Godams (G1–G5)` \| `Purchase Intake` \| `+ New SKU`** | `SlidingTabs` | Switches between searchable stock catalog, visual warehouse bin matrices, batch intake, and new SKU registration. |
+| **`Add Batch`** | Top-Right Utility | Opens **`Purchase Intake`** form directly. |
+| **`Transfer Godam`** | Top-Right Utility | Opens global Transfer Stock modal. |
+| **Multi-Facet Filter Bar (`/`, `Brand`, `Category`, `Size`, `Godam`)** | `Stock & Valuation` | Simultaneously filters inventory table & mobile cards across Brand, Category, Size, and per-Godam availability (`in G1..G5`). |
+| **`+ Batch` (`+ Add Batch` on Mobile)** | Every SKU Row / Card | Switches straight to **`Purchase Intake`** **pre-selected to that exact SKU** and pre-filled with its current avg cost. |
+| **`Transfer`** | Every SKU Row / Card | Opens **Transfer Stock** modal **pre-selected to that exact SKU** showing live `G1..G5` counts. |
+| **`All stock` \| `Radiators` \| `Tanks (Kg)` \| `Hose Pipe` \| `Heat Exchangers`** | `Godams (G1–G5)` | Filters warehouse bin utilization grids (`Used`, `Free`, `Inbound`) and top-value SKU lists across `G1`–`G5`. |
+| **`Receive`** | `Godams (G1–G5)` Inbound Banner | One-click receives an `In Transit` shipment directly into that Godam, adding units & recalculating weighted avg cost. |
+| **`Receive Stock & Update Avg Cost` / `Cancel`** | `Purchase Intake` | Executes Moving Weighted Average costing formula (`computeWeightedAverageCost`), adds batch record, and returns to catalog. |
+| **`Save SKU to Catalog` / `Cancel`** | `+ New SKU` | Validates via `CreateProductSchema` (`Zod`) across all 6 Maxim divisions (`pc` or `kg`), allocates initial stock into chosen Godam (`G1–G5`), and saves. |
+
+---
+
+### 4.7 Module 6 — Auto-Ledgers & Payables (`/ledgers` · `LedgerView.tsx`)
+| Control / Button | Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Customer Receivables` \| `Supplier Payables`** | `SlidingTabs` | Switches between customer debtor khata ledgers and supplier/mill creditor payables. |
+| **`All Customer Accounts` + Each Party Row** | Left Party List | Filters Ledger Statement (`Auto-Ledger Statement`) on the right AND automatically sets `payCustomerId` in the collection form to that customer. |
+| **Per-Party `WhatsAppLogo` Button** | Left Party Row | Sends complete formatted Khata Balance summary (`Total Billed`, `Paid`, `Net Receivable` / `Advance`) on WhatsApp. |
+| **`Quick Fill` (`Full Due`, `Half`, `50k`)** | `Record Payment / Advance` Form | Populates `Amount` box in 1 click from selected party's live remaining balance. |
+| **`Update Ledger & Cash Drawer`** | `Record Payment / Advance` Form | Records `Payment` or `Advance` (`Cash` or `Bank`), updating customer balance, Cash Drawer/Bank, and Daily Receivable metrics simultaneously. |
+| **`Create Party Ledger`** | `Add Party Account` Form | Adds a new wholesale customer with city, WhatsApp phone, and `Start Software` opening balance. |
+| **`Settle Supplier Payable`** | `Supplier Payables` Tab | Records Cash/Bank settlement against vendor balance (`Pak Copper`, `Sargodha Industrial Alloys`) and appends journal entry. |
+
+---
+
+### 4.8 Module 7 — Cash Drawer, Expense Sheet & Shift Z-Report (`/cash` · `CashExpenseView.tsx`)
+| Control / Button | Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Record Expense & Deduct Drawer`** | `Add Expense Sheet Voucher` Form | Validates category, amount, date, and source (`Cash Drawer` vs `Bank Account`), logging voucher and deducting live liquidity immediately. |
+| **`Match Drawer`** | `Shift Closing / Drawer Z-Report` | Copies exact computed `Cash in Drawer` (`expectedCash`) into `Physical Counted Cash` in 1 click, zeroing variance. |
+| **`Log Shift Z-Report`** | `Shift Closing / Drawer Z-Report` | Saves signed operator Z-Report (`SHF-90X`) recording expected cash, physical cash, variance, and bank total into closed shifts history. |
+
+---
+
+### 4.9 Module 8 — Reporting, Forecasting & Exports (`/reporting` · `ReportingView.tsx`)
+| Control / Button | Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Monthly Summary` \| `Product Forecasting` \| `Customer-Wise Profit`** | `SlidingTabs` | Switches between Financial Executive Summary + Margin Gauge + 9-Week Heatmap, SKU Velocity Bars, and Customer Profit Table. |
+| **`Export Excel (.xlsx)`** | Top-Right Bar (Owner/Manager) | Downloads formatted 4-sheet `.xlsx` report (disabled safely when active role is `billing_clerk`). |
+| **`CSV`** | Top-Right Bar | Exports instantaneous `radiator-erp-monthly-summary.csv`. |
+| **`Daily (Today)` \| `Monthly` \| `Custom Range`** | `Product Forecasting` | Filters hot-product sales velocity (`unitsSold`, `revenue`, `profit`) across Today, full Month, or custom `Start` → `End` date inputs. |
+
+---
+
+### 4.10 Module 9 — Opening Setup, RBAC, Backup Vault & 404 (`/setup` · `SetupOpeningView.tsx` & `NotFoundView.tsx`)
+| Control / Button | Location | Exact Action Performed |
+| :--- | :--- | :--- |
+| **`Save Opening Balances`** | `Start Software` Form | Saves Opening Cash, Opening Bank, Opening Payables, and Fiscal Start Date (`OpeningBalanceSchema`). |
+| **`Operator Role` Selector** | `Operator Role & RBAC Profile` | Switches active profile (`owner`, `manager`, `billing_clerk`, `godam_keeper`) adjusting permissions (e.g. Excel export gating). |
+| **`Link PC Backup Folder` / `Relink`** | `Automatic Backup Vault` (Chromium Desktop) | Prompts `showDirectoryPicker` so every posted invoice auto-writes `.json` + `.sql` files into `MAXIM_ERP_BACKUP/ORDERS/YYYY/MONTH/YYYY-MM-DD/INV-XXXX/`. |
+| **`Export Full Vault (.json)`** | `Automatic Backup Vault` | Downloads complete serialized archive (`products`, `customers`, `suppliers`, `invoices`, `ledgerEntries`, `expenses`, `shifts`, `openingBalances`). |
+| **`Restore Vault (.json)`** | `Automatic Backup Vault` | Opens file picker, validates JSON structure via `parseFullErpJsonBackup`, and restores all ERP state live into Zustand + IndexedDB. |
+| **`Flush Sync Queue`** | `Automatic Backup Vault` | Manually flushes pending IndexedDB offline mutations (`flushSyncQueue`) when online/configured. |
+| **`Clear Outbox`** | Appears when `pendingSyncCount > 0` | Clears queued local outbox items manually. |
+| **`Reset to Initial Factory Data`** | Setup Bottom Right | Restores Maxim Thermal seeded demonstration dataset across all stores & approvals. |
+| **`Back to Dashboard`** | `NotFoundView.tsx` (`/404`) | Safely returns unrecognized paths back to `/`. |
+
+---
+
+## 5. Zero-Mouse Keyboard Reference (`src/utils/keyboard.ts`)
+
+| Keys | Scope | Behavior |
+| :--- | :--- | :--- |
+| **`Ctrl+K`** or **`/`** | Global (outside inputs) | Opens Command Search cleanly (`Escape` closes & clears query). |
+| **`?`** | Global (outside inputs) | Opens Keyboard Shortcut Cheat-Sheet modal. |
+| **`Alt+1` … `Alt+9`** | Global | Jumps straight to Overview (`1`), Approvals (`2`), Calendar (`3`), Invoices (`4`), Stock/Godams (`5`), Ledgers (`6`), Cash (`7`), Reports (`8`), Setup (`9`). |
+| **`Alt+N`** / **`Alt+T`** | Global | Opens **New Invoice Builder** (`Alt+N`) / **Transfer Stock** modal (`Alt+T`). |
+| **`J / ↓`**, **`K / ↑`**, **`R / Enter`**, **`P`**, **`N`** | `Invoice desk` | Browse bills (`J`/`K`), open Receipt (`R`/`Enter`), open Record Payment (`P`), open Builder (`N`). |
+| **`F2`** & **`Ctrl+Enter`** | `New Invoice Builder` | Add item line (`F2`) and Post Invoice & Open Receipt (`Ctrl+Enter`). |
+| **`T`**, **`P`**, **`D`**, **`Esc`** | `Receipt Modal` | Toggle 80mm Thermal (`T`), Print (`P`), PDF (`D`), Close (`Esc`). |
+| **`J / →`**, **`K / ←`**, **`A`**, **`X`** | `Approvals` | Select card (`J`/`K`), Approve (`A`), Reject (`X`). |
+| **`← / → / ↑ / ↓`**, **`V`** | `Calendar` | Navigate day cells smoothly and toggle Month ↔ Agenda (`V`). |
+| **`/`** | `Inventory` & `Invoice desk` | Focuses SKU search bar or Invoice search bar with zero character leakage. |
 
 ---
 
 ## 6. Acceptance Criteria & Quality Gates
 
-1. `npm run verify` exits `0` cleanly (`eslint .` with zero warnings, `vitest run` 100% pass across costing/inventory/ledger/aging/health/approvals, `tsc --noEmit`, `vite build` PWA generation).
-2. Zero placeholder strings (`lorem ipsum`) and zero forbidden unrelated branding in app bundles.
-3. Zero console errors and zero page-level horizontal overflow (`scrollWidth <= viewportWidth`) on both Desktop (`1440×900`) and Mobile (`390×844`) across Light & Dark themes.
-4. Synchronized semantic versioning across `package.json`, `public/version.json`, and `CHANGELOG.md` via `npm run bump`, enforced in GitHub Actions (`ci-security.yml`).
+1. `npm run verify` exits `0` cleanly (`eslint .` zero errors/warnings, `vitest run` 100% pass across pure costing/inventory/ledger/aging/health/approval logic, `tsc --noEmit`, and `vite build` PWA generation).
+2. Zero console errors and zero page-level horizontal overflow across Desktop (`1440×900`) and Mobile Dark Mode (`390×844`).
+3. Every interactive control, navigation trigger, deep-link, form, and keyboard shortcut maps to live domain state or real file/print/WhatsApp output — **zero fake buttons**.
+4. Synchronized semantic versioning across `package.json`, `public/version.json`, and `CHANGELOG.md` (`npm run bump`), validated in `.github/workflows/ci-security.yml`.
