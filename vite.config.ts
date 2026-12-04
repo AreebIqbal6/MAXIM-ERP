@@ -16,9 +16,6 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
       },
       includeAssets: [
-        'brand/umair-autos-logo.svg',
-        'brand/umair-autos-logo-dark.svg',
-        'brand/umair-autos-mark.svg',
         'brand/umair-autos-logo.png',
         'brand/umair-autos-logo-dark.png',
         'brand/umair-autos-mark-192.png',
@@ -72,7 +69,6 @@ export default defineConfig({
             return 'export-pdf';
           }
           if (id.includes('node_modules/@phosphor-icons')) return 'icons';
-          if (id.includes('node_modules/gsap')) return 'motion';
           if (id.includes('node_modules')) return 'vendor';
         },
       },

@@ -1,8 +1,8 @@
 {
-  "name": "radiator-factory-erp",
+  "name": "umair-autos-erp",
   "private": true,
   "version": "1.0.0",
-  "description": "Bulletproof Manufacturing & Distribution ERP for Radiator, Tank & Hose Pipe Factories — multi-godam inventory, weighted average costing, dual-unit invoicing, auto-ledgers, cash drawer, and forecasting.",
+  "description": "Umair Autos — Wholesale Radiator Dealer ERP (Madina Plaza, Karachi): 5-godam inventory, weighted average costing, dual-unit billing, party accounts, cash drawer & profit reports.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,18 +14,13 @@
     "verify": "npm run lint && npm run test && npm run build"
   },
   "dependencies": {
-    "@hono/zod-validator": "^0.9.1",
-    "@neon/config": "^1.14.17",
-    "@neon/env": "^2.1.20",
     "@neondatabase/serverless": "^1.2.2",
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "^9.3.1",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
-    "drizzle-zod": "^0.8.3",
     "exceljs": "^4.4.0",
-    "gsap": "^3.15.1",
     "hono": "^4.13.23",
     "html-to-image": "^1.11.13",
     "idb-keyval": "^6.3.0",

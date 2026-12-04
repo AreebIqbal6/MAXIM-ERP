@@ -25,10 +25,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault();
     try {
-      const lastReload = sessionStorage.getItem('maxim_last_chunk_reload');
+      const lastReload = sessionStorage.getItem('umair_last_chunk_reload');
       const now = Date.now();
       if (!lastReload || now - parseInt(lastReload, 10) > 15_000) {
-        sessionStorage.setItem('maxim_last_chunk_reload', String(now));
+        sessionStorage.setItem('umair_last_chunk_reload', String(now));
         window.location.reload();
       }
     } catch {

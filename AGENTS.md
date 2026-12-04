@@ -1,75 +1,39 @@
-# Collaborator & AI Agent Operating Contract — Maxim Thermal Engineering ERP
+# Collaborator & AI Agent Operating Contract — Umair Autos ERP (Karachi)
 
-Every developer and AI coding agent (Claude Code, Cursor, Antigravity, Copilot, Codex, Windsurf) working on this repository **MUST** follow these mandatory rules before reading or modifying code.
+All engineers and AI coding agents working on **UMAIR-AUTOS-ERP** must follow this contract before modifying code.
 
 ---
 
-## 1. Mandatory Pre-Flight Environment Setup
-
-Before proposing changes or editing any file, run:
+## 1. Pre-Flight & Verification Commands
 
 ```bash
 npm ci
+npm run verify   # ESLint (0 warnings) + Vitest + tsc --noEmit + Vite PWA build
 ```
 
-### Approved & Locked Technology Stack (Do Not Substitute)
-| Layer | Required Package / Tool | Strictly Forbidden Substitutions |
+### Approved & Locked Technology Stack
+| Layer | Stack | Forbidden Substitutions |
 |---|---|---|
-| Framework | React 19 + TypeScript (`~6.0.2`, strict mode) + Vite 8 | Next.js migration, untyped JS, `any` |
-| Styling | Tailwind CSS v4 + CSS custom properties in `src/index.css` | Inline style spam, CSS-in-JS, MUI, AntD |
-| Icons | `@phosphor-icons/react` | Mixing Lucide / Heroicons / Emoji icons |
-| State & Persistence | `zustand` + `idb-keyval` (`zustandIdbStorage`) | Direct `localStorage` for large ERP arrays |
-| Schema Validation | `zod` (`src/schemas/erpSchemas.ts`) | Unvalidated inputs or ad-hoc type casts |
-| Motion | `gsap` (`src/ui.ts`) + targeted CSS `transform`/`opacity` | `transition: all`, bouncy linear easing |
-| Notifications | `sonner` | Hand-rolled toast DOM elements |
-| Invoices & Exports | `qrcode.react`, `number-to-words`, `jspdf`, `html-to-image`, `exceljs` | SheetJS `xlsx` |
-| Cloud & Auth | `@supabase/supabase-js` + ACID Postgres RPCs (`supabase/migrations/`) | Client-side stock math bypassing locks |
-| Testing & Lint | `vitest`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react` | Disabling lint rules or skipping tests |
+| Frontend | React 19 + TypeScript (`~6.0.2`, strict) + Vite 8 | Inline CSS-in-JS, untyped `any` |
+| Styling & Icons | Tailwind CSS v4 tokens (`src/index.css`) + `@phosphor-icons/react` | Mixing Lucide/Heroicons/emojis, purple-indigo AI gradients |
+| Animations | Native CSS `clip-path` transitions (`src/utils/pillMotion.ts`) & targeted CSS transforms | Heavy animation runtimes (e.g. GSAP) or `transition: all` |
+| State & Offline Sync | `zustand` (`src/store/`) + `idb-keyval` + `src/utils/safeSync.ts` | Direct `localStorage` for ERP ledgers/invoices |
+| Validation & Schema | `zod` (`src/schemas/erpSchemas.ts`) | Unvalidated API/restore payloads |
+| Database & Auth | `@neondatabase/serverless` / PostgreSQL + `drizzle-orm` + `hono` + `better-auth` | Client-side stock checks bypassing Postgres locks |
 
 ---
 
-## 2. Design System & Anti-Slop Enforcement (`design.md`)
+## 2. Brand & Domain Rules (`Umair Autos · Karachi Only`)
 
-1. **Brand Integrity:** Built exclusively for **Maxim Thermal Engineering**. Never leave generic placeholder copy, third-party names, or white-box logo stickers. Use `/brand/maxim-logo-cutout.png` on light surfaces and `/brand/maxim-logo-dark.png` on dark surfaces.
-2. **Palette Tokens Only:** Use `--brand-crimson` (`#c62828`), `--brand-navy` (`#0f2a4d`), `--bg-canvas` (`#f3f4f6`), `--bg-surface` (`#ffffff`), and semantic `--accent-emerald` / `--accent-amber`. Never use neon gradients, floating glow blobs, or `transition: all`.
-3. **Typography:** `Nunito Sans` + `Inter` with `.tabular-nums` on all prices, weights, quantities, and invoice IDs. Keep crisp button scale feedback (`btn-press` `scale(0.97)`).
-4. **Zero Dead or Fake UI:** Every visible button, icon, tab, and link must trigger a real route, modal, download, WhatsApp URL, or Zod-validated store mutation. Never ship fake toast-only buttons.
-5. **Phone + PC Responsive Guarantee:** Every table view must provide a mobile card fallback (`md:hidden`) and work cleanly at `390×844` with zero horizontal overflow alongside desktop `1440×900`.
-
----
-
-## 3. Codebase Seam & Architecture Rules
-
-* **`src/engine/`**: Pure, deterministic TypeScript business math (costing, G1–G5 fulfillment, ledgers, analytics). **Zero React or DOM imports allowed.** Every new domain rule requires Vitest coverage in `src/engine/erpEngine.test.ts`.
-* **`src/schemas/`**: Zod validation is the single source of truth for all inputs and types.
-* **`src/store/useErpStore.ts`**: Atomic UI mutations must validate via Zod, queue offline cloud sync via `safeSync.ts`, and trigger rolling IndexedDB snapshots via `autoBackup.ts`.
-* **`src/utils/`**: Heavy libraries (`jspdf`, `html-to-image`, `exceljs`) MUST remain dynamically imported (`import(...)`) so initial phone load stays fast.
-* **`supabase/migrations/`**: Multi-user Postgres writes must use `SECURITY DEFINER` row-locking RPCs (`SELECT ... FOR UPDATE`) and enforce RLS on every table.
+1. **Single-City Karachi Scope:** All godams (`G1–G5`), customers, suppliers, and receipts belong strictly to **Umair Autos (Karachi)** — Madina Plaza, Shop # G-11, M.A. Jinnah Road, Near Saeed Manzil, Karachi. Zero out-of-city branches or Urdu UI text.
+2. **Visual Identity:** Obsidian Charcoal (`#181b20`), Burnished Gold (`#9a6d16` / `#b8892d`), and Crisp White (`#ffffff`) using official assets under `public/brand/umair-autos-*.png`.
+3. **Printed Bill Confidentiality:** Customer-facing A4 and 80mm bills **never** display internal godam codes (`G1–G5`) or overall running Khata dues.
+4. **Asia/Karachi Dates:** Always use `getKarachiTodayIso()` from `src/utils/date.ts` rather than `new Date().toISOString().slice(0, 10)`.
 
 ---
 
-## 4. Security Fortress Rules
+## 3. Architecture Seams & Security Rules
 
-* Never use `eval()`, `new Function()`, `dangerouslySetInnerHTML`, or `any` (enforced by `eslint.config.js`).
-* Never ship `VITE_` API secrets or disable `build.sourcemap: false` in `vite.config.ts`.
-* Always sanitize SQL backup strings and include `rel="noopener noreferrer"` on external `target="_blank"` links (`wa.me`, etc.).
-* Never weaken CSP, HSTS, or `X-Frame-Options` headers in `vercel.json`.
-
----
-
-## 5. Mandatory Verification & Version Control Workflow
-
-Before committing or declaring any task complete:
-
-1. Run the full verification gate and confirm **0 errors, 0 ESLint warnings, 100% passing tests**:
-   ```bash
-   npm run verify
-   ```
-2. For any visual or layout change, verify live preview in Chromium across **Desktop (`1440×900`)** and **Mobile (`390×844`)** (Light & Dark themes, `0` console errors, `0` failed requests).
-3. When cutting a release, use the synced version bumper before creating git tags:
-   ```bash
-   npm run bump         # patch (or: npm run bump -- minor / major)
-   git add -A && git commit -m "chore: release vX.Y.Z"
-   git tag vX.Y.Z && git push origin main --tags
-   ```
-   CI will block tag pushes whose `package.json` version does not match the `vX.Y.Z` tag.
+- **`src/engine/`**: Pure TypeScript business math with zero React/DOM imports and unit test coverage in `src/engine/erpEngine.test.ts`.
+- **`src/server/`**: Every `/api/erp/*` endpoint requires authenticated operator session, validates inputs via Zod, redacts cost/margin fields for clerk/keeper roles, and sanitizes export cells via `src/utils/exportSafe.ts`.
+- Never use `eval()`, `new Function()`, `dangerouslySetInnerHTML`, `any`, or weaken `vercel.json` security headers (SHA-256 CSP, HSTS, `X-Frame-Options: DENY`).

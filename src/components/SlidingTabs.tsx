@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { PillElement, slidePill } from '../ui';
+import { PillElement, slidePill } from '../utils/pillMotion';
 
 export interface SlidingTabItem<T extends string = string> {
   id: T;

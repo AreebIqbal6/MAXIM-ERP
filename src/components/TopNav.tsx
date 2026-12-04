@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PillElement, slidePill } from '../ui';
+import { PillElement, slidePill } from '../utils/pillMotion';
 import { useErpStore } from '../store/useErpStore';
 import { computeInvoiceAgingSummary } from '../engine/analytics';
 import {

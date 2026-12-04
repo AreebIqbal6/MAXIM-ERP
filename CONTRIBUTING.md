@@ -1,36 +1,33 @@
-# Contributing to Maxim Thermal Engineering — Radiator Factory ERP
+# Contributing to Umair Autos ERP (Karachi)
 
-Thank you for contributing. Whether you are a human engineer or pairing with an AI coding agent, please follow this exact setup and quality workflow.
+Follow this setup and verification workflow before opening a pull request or pushing to `main`.
 
-## 1. Install Exact Project Tools & Libraries
+## 1. Local Setup
+
 ```bash
-git clone https://github.com/AreebIqbal6/RADIATOR-FACTORY-ERP.git
-cd RADIATOR-FACTORY-ERP
+git clone https://github.com/AreebIqbal6/UMAIR-AUTOS-ERP.git
+cd UMAIR-AUTOS-ERP
 npm ci
 ```
-*Note: Always use `npm ci` (never manually replace Phosphor icons, Zustand, Zod, Sonner, ExcelJS, or Tailwind v4).*  
-Read `AGENTS.md` and `design.md` before writing code.
 
-## 2. Development & Verification Commands
+Review `AGENTS.md` for architecture boundaries, Karachi-only brand conventions, and security rules.
+
+## 2. Development & Quality Gates
+
 ```bash
-npm run dev       # Local Vite dev server
-npm run lint      # ESLint security + React rules (0 warnings policy)
-npm test          # Vitest domain & backup test suite
-npm run build     # Strict tsc --noEmit + Vite PWA build + version.json sync
-npm run verify    # Runs lint + test + build together
+npm run dev      # Local Vite development server
+npm run lint     # ESLint security + React rules (0 warnings)
+npm test         # Vitest domain, security & sync test suite
+npm run build    # tsc --noEmit + Vite PWA production build + version.json sync
+npm run verify   # Runs lint + test + build together
 ```
 
-## 3. Release & Version Control Workflow
-1. Ensure working tree passes `npm run verify`.
-2. Bump version cleanly across `package.json`, `public/version.json`, and `CHANGELOG.md`:
-   ```bash
-   npm run bump -- patch   # or minor / major
-   ```
-3. Commit and tag matching the bumped version:
-   ```bash
-   git add -A
-   git commit -m "chore: release vX.Y.Z"
-   git tag vX.Y.Z
-   git push origin main --tags
-   ```
-CI (`.github/workflows/ci-security.yml`) automatically verifies tag-to-package alignment, `npm audit`, ESLint, `tsc`, Vitest, and the production build.
+## 3. Releases
+
+```bash
+npm run bump -- patch   # Synchronizes package.json, public/version.json & CHANGELOG.md
+git add -A
+git commit -m "chore: release vX.Y.Z"
+git tag vX.Y.Z
+git push origin main --tags
+```

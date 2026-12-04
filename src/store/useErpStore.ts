@@ -54,37 +54,13 @@ import { broadcastSecurityEvent } from '../utils/authSecurity';
 import { enqueueSyncMutation, flushSyncQueue, getPendingSyncQueue } from '../utils/safeSync';
 import { FullErpBackupPayload, recordRollingSnapshot } from '../utils/autoBackup';
 import { getKarachiTodayIso } from '../utils/date';
-
-function makeUniqueId(prefix: string): string {
-  const uuid =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().slice(0, 8)
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  return `${prefix}-${uuid}`;
-}
-
-function createAlertEntry(params: {
-  deviceName: string;
-  actorRole: OperatorRole;
-  category?: OwnerAlert['category'];
-  severity?: OwnerAlert['severity'];
-  title: string;
-  detail: string;
-  refId?: string;
-}): OwnerAlert {
-  return {
-    id: `alr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    createdAt: new Date().toISOString(),
-    category: params.category ?? 'device_activity',
-    severity: params.severity ?? 'info',
-    deviceName: params.deviceName,
-    actorRole: params.actorRole,
-    title: params.title,
-    detail: params.detail,
-    refId: params.refId,
-    read: false,
-  };
-}
+import {
+  applyApprovalMutation,
+  createAlertEntry,
+  makeUniqueId,
+  nextSequentialId,
+  revertApprovalMutation,
+} from './storeHelpers';
 
 export type ActionResult =
   | { ok: true; message: string; invoice?: Invoice }
@@ -566,14 +542,11 @@ export const useErpStore = create<ErpState>()(
           };
         }
 
-        const existingNums = state.invoices
-          .map((inv) => {
-            const match = inv.id.match(/\d+/);
-            return match ? Number(match[0]) : 0;
-          })
-          .filter((n) => Number.isFinite(n));
-        const nextInvNum = Math.max(1044, ...existingNums) + 1;
-        const invoiceId = `INV-${nextInvNum}`;
+        const invoiceId = nextSequentialId(
+          state.invoices.map((inv) => inv.id),
+          'INV',
+          1044
+        );
         const newInvoice: Invoice = {
           id: invoiceId,
           date,
@@ -818,15 +791,12 @@ export const useErpStore = create<ErpState>()(
           s.expenses
         );
         const variance = parsed.data.countedCash - drawer.cashInDrawer;
-        const existingShiftNums = s.shifts
-          .map((sh) => {
-            const m = sh.id.match(/\d+/);
-            return m ? Number(m[0]) : 0;
-          })
-          .filter((n) => Number.isFinite(n));
-        const nextShiftNum = Math.max(900, ...existingShiftNums) + 1;
         const closing: ShiftClosing = {
-          id: `SHF-${nextShiftNum}`,
+          id: nextSequentialId(
+            s.shifts.map((sh) => sh.id),
+            'SHF',
+            900
+          ),
           date: parsed.data.date,
           operatorName: parsed.data.operatorName,
           expectedCash: drawer.cashInDrawer,
@@ -997,77 +967,11 @@ export const useErpStore = create<ErpState>()(
         let nextLedger = s.ledgerEntries;
 
         if (decision === 'approved') {
-          if (item.type === 'Expense') {
-            const exp: ExpenseRecord = {
-              id: `apr-exp-${item.id}`,
-              date: today,
-              title: item.title,
-              category: item.expenseCategory ?? 'Freight & Cartage',
-              amount: item.numericAmount,
-              method: 'Cash',
-            };
-            nextExpenses = [exp, ...s.expenses.filter((e) => e.id !== exp.id)];
-          } else if (item.type === 'Transfer' && item.productId && item.godam && item.toGodam && item.qty) {
-            const p = s.products.find((pr) => pr.id === item.productId);
-            const avail = p?.stockByGodam[item.godam] ?? 0;
-            if (!p || avail < item.qty) {
-              return {
-                ok: false,
-                error: `Cannot approve ${item.refCode}: ${item.godam} only has ${avail} pcs available.`,
-              };
-            }
-            nextProducts = s.products.map((pr) =>
-              pr.id === item.productId
-                ? {
-                    ...pr,
-                    stockByGodam: {
-                      ...pr.stockByGodam,
-                      [item.godam!]: avail - item.qty!,
-                      [item.toGodam!]: (pr.stockByGodam[item.toGodam!] || 0) + item.qty!,
-                    },
-                  }
-                : pr
-            );
-          } else if (item.type === 'Write-off' && item.productId && item.godam && item.qty) {
-            const p = s.products.find((pr) => pr.id === item.productId);
-            const avail = p?.stockByGodam[item.godam] ?? 0;
-            if (!p || avail < item.qty) {
-              return {
-                ok: false,
-                error: `Cannot write off ${item.qty} pcs from ${item.godam}: only ${avail} pcs on hand.`,
-              };
-            }
-            nextProducts = s.products.map((pr) =>
-              pr.id === item.productId
-                ? {
-                    ...pr,
-                    stockByGodam: {
-                      ...pr.stockByGodam,
-                      [item.godam!]: avail - item.qty!,
-                    },
-                  }
-                : pr
-            );
-          } else if (item.type === 'Discount') {
-            const cust = s.customers.find(
-              (c) => c.name.toLowerCase() === item.targetPartyOrGodam.toLowerCase()
-            );
-            if (cust && item.numericAmount > 0) {
-              const creditNote: LedgerEntry = {
-                id: `apr-lg-${item.id}`,
-                date: today,
-                partyId: cust.id,
-                partyName: cust.name,
-                partyType: cust.isWalking ? 'Walking' : 'Customer',
-                entryType: 'Payment',
-                method: 'Ledger',
-                debit: 0,
-                credit: item.numericAmount,
-                note: `Approved ${item.refCode}: ${item.title}`,
-              };
-              nextLedger = [creditNote, ...s.ledgerEntries.filter((l) => l.id !== creditNote.id)];
-            }
-          }
+          const applied = applyApprovalMutation(s, item, today);
+          if (!applied.ok) return applied;
+          nextProducts = applied.products;
+          nextExpenses = applied.expenses;
+          nextLedger = applied.ledgerEntries;
         }
 
         set({
@@ -1104,40 +1008,11 @@ export const useErpStore = create<ErpState>()(
           return { ok: false, error: 'Nothing to undo for this request' };
         }
 
-        let nextProducts = s.products;
-        if (item.status === 'approved') {
-          if (item.type === 'Transfer' && item.productId && item.godam && item.toGodam && item.qty) {
-            nextProducts = s.products.map((pr) =>
-              pr.id === item.productId
-                ? {
-                    ...pr,
-                    stockByGodam: {
-                      ...pr.stockByGodam,
-                      [item.godam!]: (pr.stockByGodam[item.godam!] || 0) + item.qty!,
-                      [item.toGodam!]: Math.max(0, (pr.stockByGodam[item.toGodam!] || 0) - item.qty!),
-                    },
-                  }
-                : pr
-            );
-          } else if (item.type === 'Write-off' && item.productId && item.godam && item.qty) {
-            nextProducts = s.products.map((pr) =>
-              pr.id === item.productId
-                ? {
-                    ...pr,
-                    stockByGodam: {
-                      ...pr.stockByGodam,
-                      [item.godam!]: (pr.stockByGodam[item.godam!] || 0) + item.qty!,
-                    },
-                  }
-                : pr
-            );
-          }
-        }
-
+        const reverted = revertApprovalMutation(s, item);
         set({
-          products: nextProducts,
-          expenses: s.expenses.filter((e) => e.id !== `apr-exp-${item.id}`),
-          ledgerEntries: s.ledgerEntries.filter((l) => l.id !== `apr-lg-${item.id}`),
+          products: reverted.products,
+          expenses: reverted.expenses,
+          ledgerEntries: reverted.ledgerEntries,
           approvals: s.approvals.map((a) =>
             a.id === id ? { ...a, status: 'pending', decidedAt: undefined } : a
           ),

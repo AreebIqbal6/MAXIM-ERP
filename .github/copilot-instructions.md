@@ -1,8 +1,4 @@
-# GitHub Copilot Instructions — Maxim Thermal Engineering ERP
-
-Follow `AGENTS.md` and `design.md` in full for every change in this repository.
-
-1. Run `npm ci` before working and use only the locked stack (`@phosphor-icons/react`, `zustand` + `idb-keyval`, `zod`, `gsap`, `sonner`, `exceljs`, `jspdf`, `qrcode.react`, `number-to-words`, `@supabase/supabase-js`).
-2. Keep pure domain logic in `src/engine/`, Zod schemas in `src/schemas/`, and heavy exporters lazy-loaded.
-3. Preserve Phone (`390px`) + PC (`1440px`) responsive parity, Maxim transparent logo cutouts, and zero dead UI buttons.
-4. Run `npm run verify` (ESLint, Vitest, strict TypeScript, Vite PWA build) and verify 0 errors/warnings before completing any PR.
+Always read `AGENTS.md` before proposing changes in **UMAIR-AUTOS-ERP**:
+- Use English-only copy for **Umair Autos (Karachi)** (`G1–G5` Karachi godams only), Charcoal `#181b20` + Gold `#9a6d16` palette tokens, and official assets in `public/brand/umair-autos-*.png`.
+- Keep business math pure inside `src/engine/`, validate all inputs with `zod`, use `getKarachiTodayIso()` for dates, sanitize spreadsheet cells via `src/utils/exportSafe.ts`, and preserve Hono/Drizzle `FOR UPDATE` + RBAC checks.
+- Always pass `npm run verify` (`eslint .`, `vitest run`, `tsc --noEmit`, `vite build`) before concluding.

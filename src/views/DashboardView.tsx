@@ -248,9 +248,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Row 1: Hero Collected & Invoiced Spline Card */}
       <section className="cadra-card relative overflow-hidden p-5 sm:p-6">
         <img
-          src="/brand/umair-autos-mark.svg"
+          src="/brand/umair-autos-mark-192.png"
           alt=""
           aria-hidden="true"
+          width={192}
+          height={192}
           className="pointer-events-none select-none absolute -right-4 -bottom-6 w-48 opacity-[0.04] object-contain"
         />
 

@@ -1,97 +1,120 @@
 <p align="center">
-  <img src="public/brand/maxim-logo-cutout.png" alt="Maxim Thermal Engineering" width="280" />
+  <img src="public/brand/umair-autos-logo.png" alt="Umair Autos — Wholesale Radiator Dealer" width="420" />
 </p>
 
-<h1 align="center">Maxim Thermal Engineering — Radiator Factory ERP</h1>
+<h1 align="center">Umair Autos ERP — Wholesale Radiator Dealer System (Karachi)</h1>
 
 <p align="center">
-  <strong>Production-hardened Manufacturing &amp; Wholesale Distribution ERP (Phone &amp; PC PWA)</strong><br />
-  Fusing the <strong>Invelo</strong> operational workspace UX with <strong>Maxim Thermal Engineering's</strong> industrial radiator, tank, hose-pipe &amp; heat-exchanger operations across Godams <code>G1–G5</code>.
+  <strong>A Maxim Thermal Enterprise &middot; Madina Plaza, Shop # G-11, M.A. Jinnah Road, Near Saeed Manzil, Karachi</strong><br />
+  English-only counter billing, 5 Karachi godams (<code>G1–G5</code>), weighted average costing, party accounts, cash drawer Z-Reports &amp; 4-format offline/USB backups.
 </p>
 
 <p align="center">
-  <a href="https://radiatorfactoryerp.vercel.app/"><img src="https://img.shields.io/badge/Live_App-Vercel_Production-0d7a4e?style=for-the-badge" alt="Live Production" /></a>
-  <img src="https://img.shields.io/badge/Version-v1.0.0-c62828?style=for-the-badge" alt="Version 1.0.0" />
-  <img src="https://img.shields.io/badge/Stack-React_19_+_TypeScript-0f2a4d?style=for-the-badge" alt="React 19 TypeScript" />
-  <img src="https://img.shields.io/badge/Offline-IndexedDB_+_PWA-1e4f8a?style=for-the-badge" alt="IndexedDB PWA" />
+  <img src="https://img.shields.io/badge/Operating_City-Karachi_Only-181b20?style=for-the-badge" alt="Karachi Only" />
+  <img src="https://img.shields.io/badge/Stack-React_19_+_TypeScript-9a6d16?style=for-the-badge" alt="React 19 TypeScript" />
+  <img src="https://img.shields.io/badge/Backend-Hono_+_Drizzle_+_Better_Auth-181b20?style=for-the-badge" alt="Hono Drizzle Better Auth" />
+  <img src="https://img.shields.io/badge/Tests-23%2F23_Passing-0f764a?style=for-the-badge" alt="23 of 23 Tests Passing" />
 </p>
 
 ---
 
-## 1. How the Invelo UI Blueprint Fits Maxim Thermal Engineering's Scope
+## Executive Proposal & System Specification
 
-Every interaction pattern shown in the **Invelo** UI concept (Overview + Receivables Health Gauge, Approvals Queue, Interactive Schedule Calendar, and Master-Detail Invoice Desk) has been adapted 1-to-1 to **Maxim Thermal Engineering's** real factory workflows — replacing generic agency mock names with Pakistani industrial clients, 5-Godam (`G1–G5`) stock matrices, dual-unit (`pc`/`kg`) radiator billing, and automatic khata ledgers:
-
-| Invelo UI Module | Maxim Factory ERP Equivalent | Live Business Impact |
-| :--- | :--- | :--- |
-| **Expanding Top Capsule Nav** | Centered **Navy (`#0f2a4d`) Capsule Pill** with spring-animated **Crimson (`#c62828`)** active expansion & live badges (`Approvals`, `Godams`, `Ledgers`) | Single-click navigation across 8 workspace views + mobile thumb dock & horizontal pill strip |
-| **Overview (`/`): Health & Next Up** | Live **Receivables Health Semicircular Gauge** (collection rate, days to clear khata, overdue &gt; 14d), **Next Up** factory checklist, **2×2 Bento KPIs**, top dealer bars, and **G1–G5 Warehouse Strip** | Surface bottlenecks immediately: jump straight from alerts to `Approvals`, `Calendar`, `Ledgers`, or `Godams` |
-| **Approvals (`/approvals`)** | Owner sign-off workflow for **Khata Discounts (`DSC-*`)**, **Freight & Petty Expenses (`EXP-*`)**, **Godam Write-Offs (`WRF-*`)**, and **Stock Transfers (`TRF-*`)** | Approving atomically updates Cash Expenses, Godam stock (`G1–G5`), or Customer Ledgers — with instant Sonner **Undo** |
-| **Calendar (`/calendar`)** | Interactive Month & Agenda schedule aggregating **Khata Due Dates**, **Inbound Container ETAs (`G1–G5`)**, **Payables**, and **FBR Tax / Cycle Counts** | Receive arriving containers directly into warehouse inventory or dispatch 1-click **WhatsApp** payment reminders |
-| **Invoice Desk (`/invoices`)** | **Total Unpaid** 4-segment bar + Searchable Invoice Queue + Right-side Live Detail Sheet with **5-Step Lifecycle Stepper** (`Created → Dispatched → Delivered → Due → Paid`), **New Invoice Builder (`pc`/`kg` · Strict Godam check + 1-click Alternate Switch · Credit Due Date)**, **Aging (AR)**, and **Reminders** | Record cash/bank installments inline, print/download **A4** or **80mm Thermal** receipts with QR + barcodes + Amount in Words |
-| **Stock & 5 Godams (`/stock`)** | Interactive bay bin grids (`Used`, `Free`, `Inbound`) across `G1`–`G5`, 5-dot SKU heatstrips, Moving Weighted Average Costing, **TanStack Table v9** pagination/sorting, and `+ New SKU` intake | Handles 10,000+ SKUs smoothly & prevents accidental wrong-godam dispatch via strict error + manual alternate switching |
-| **Setup & Device Identity (`/setup`)** | Opening Cash/Bank/Payable + **Per-SKU/Godam Opening Stock Handover**, **Registered Terminal/Device Name**, Better Auth RBAC roles, & **3-Tier Backup Vault** | Notifies the Owner with exact terminal/device name whenever any action happens across factory stations |
+- 📄 **[Read the 13-Page Client Proposal PDF (`Umair-Autos-ERP-System-Proposal.pdf`)](docs/Umair-Autos-ERP-System-Proposal.pdf)**  
+  Includes the full Charcoal &amp; Gold UI walkthrough, Karachi `G1–G5` bay map, confidentiality rules, RBAC permissions, hardware checklist, UAT criteria, and onboarding plan *(Prepared by Areeb Iqbal and Saad bin Irfan)*.
 
 ---
 
-## 2. How It Is Engineered & Implemented
+## Shop Profile & Supported Product Catalog
+
+| Field | Official Umair Autos Detail |
+| :--- | :--- |
+| **Business Name** | **UMAIR AUTOS** — Wholesale Radiator Dealer *(Owned by Maxim Thermal)* |
+| **Karachi Address** | Madina Plaza, Shop # G-11, M.A. Jinnah Road, Near Saeed Manzil, Karachi |
+| **Direct Contacts** | **S.M. Waleed:** `0333-3018956` (WhatsApp), `0316-2586848` &middot; **M. Umair:** `0334-3978359` (WhatsApp) |
+| **Email** | `sheikh_umair1993@hotmail.com` |
+| **Brands Covered** | **King**, **Allwin**, **Force**, **Super Loads**, **Master**, **Fuji** &amp; **Aluminium Radiators** (`2–6 Row`), **Brass Tanks (`Per Kg`)**, **Hose Pipes (`Per Piece`)** |
+
+---
+
+## Core Modules & Operational Highlights
+
+| Screen | What It Handles for Umair Autos |
+| :--- | :--- |
+| **Home (`/`)** | Daily sales &amp; gross profit curve, Karachi `G1–G5` stock summary strip, Receivables Health gauge, and Shop Next-Up action checklist |
+| **Bills (`/invoices`)** | Instant **Per-Piece / Per-Kg** billing, strict Karachi godam check with 1-click Switch &amp; Split bay pills, 5-step invoice lifecycle desk, AR aging, WhatsApp reminders, and clean A4 / 80mm bills *(omitting internal Godam codes &amp; running Khata due)* |
+| **Stock (`/stock`)** | Five Karachi godams (**G1 Plaza Shop Counter**, **G2 Madina Plaza Basement**, **G3 Saeed Manzil Godam**, **G4 Preedy Annex Store**, **G5 Shershah Dispatch Yard**), moving weighted average cost, **TanStack Table v9**, purchase intake &amp; inter-godam moves |
+| **Accounts (`/ledgers`)** | Automatic Customer Receivables, Walking Cash, Advances &amp; Supplier Payables with chronological debit/credit statements and 1-click WhatsApp follow-up |
+| **Schedule (`/calendar`)** | Interactive Month &amp; Agenda view unifying credit due dates, inbound stock arrivals, and cycle counts |
+| **Cash (`/cash`)** | Physical Cash in Drawer vs. Bank balance segregation, shop expense vouchers, and printable **80mm Daily Shift Z-Reports** |
+| **Approvals (`/approvals`)** | Owner sign-off queue for early-payment discounts, Shershah cartage expenses, write-offs, and godam transfers with 1-click Undo |
+| **Reports (`/reporting`)** | Net profit after shop expenses, total stock valuation across `G1–G5`, customer profitability, demand velocity, and formatted 4-sheet **Excel (`.xlsx`)** / **CSV** exports |
+| **Setup (`/setup`)** | Day-1 opening balances, per-SKU `G1–G5` handover, Registered Terminal Name device audit, Primary + USB mirror linking (`PDF`, `XLSX`, `SQL`, `JSON`), and Local Offline sync status |
+
+---
+
+## Architecture & Security Standards
 
 ```mermaid
 flowchart LR
-    UI["Invelo x Maxim UI<br/>(React 19 + TanStack Query/Table + Tailwind v4)"] --> Store["Zustand Store + Zod Schemas<br/>(src/store/useErpStore.ts)"]
-    Store --> Engines["Pure Domain Engines<br/>(costing · strict inventory · ledger · due-date analytics)"]
-    Store --> IDB["IndexedDB Persistence & Rolling Auto-Backup<br/>(idb-keyval + showDirectoryPicker PC folder)"]
-    Store --> Sync["Offline Outbox Queue<br/>(src/utils/safeSync.ts -> /api/erp/*)"]
-    Sync --> API["Hono REST API + Better Auth RBAC<br/>(api/index.ts · src/server/)"]
-    API --> PG["Neon Serverless Postgres + Drizzle ORM<br/>(FOR UPDATE ACID transactions · Nightly pg_dump)"]
-    Store --> Docs["Exports & Print<br/>(jsPDF A4 / 80mm Thermal · ExcelJS · WhatsApp)"]
+    UI["React 19 + Tailwind v4 UI<br/>(Native CSS Motion · TanStack Table/Query)"] --> Store["Zustand Store + Store Helpers<br/>(src/store/)"]
+    Store --> Engine["Pure Domain Engine<br/>(costing · strict G1–G5 inventory · ledger · PKT analytics)"]
+    Store --> IDB["IndexedDB Vault + Dual Folder/USB Backup<br/>(idb-keyval · showDirectoryPicker)"]
+    Store --> Sync["Mutex-Locked Offline Outbox<br/>(src/utils/safeSync.ts -> /api/erp/*)"]
+    Sync --> API["Hono REST API + Better Auth RBAC<br/>(src/server/app.ts · api/index.ts)"]
+    API --> PG["PostgreSQL + Drizzle ORM<br/>(Sorted FOR UPDATE Locks · Advisory Sequences)"]
 ```
 
-- **Pure Tested Business Logic (`src/engine/`):** Weighted average costing, strict multi-godam availability checking (`checkGodamStockAvailability`), khata customer balance calculation, Credit due-date aging buckets, and receivables health scoring live in pure TypeScript modules covered by Vitest tests.
-- **Full-Stack Neon + Drizzle + Hono + Better Auth (`src/db/`, `src/server/`, `api/`):** Uses `@neondatabase/serverless` (`Pool` + `drizzle-orm/neon-serverless`) with row-level `SELECT ... FOR UPDATE` ACID transactions, `better-auth` role sessions, cross-device `owner_alerts` stamped with `X-Device-Name`, and graceful fallback to Standalone IndexedDB mode when `DATABASE_URL` isn't provisioned yet.
-- **Zero-Data-Loss 3-Tier Backup Vault (`src/utils/autoBackup.ts`, `.github/workflows/nightly-backup.yml`):** Every invoice, approval, intake, or payment writes a rolling IndexedDB JSON snapshot, supports direct desktop folder sync via File System Access (`showDirectoryPicker`), provides full `.json` vault export/restore, and schedules nightly compressed Postgres `.sql.gz` backups via GitHub Actions.
-- **Hardened Security & Version Enforcement (`vercel.json`, `VersionGate.tsx`, `scripts/bump.cjs`):** Enforces strict CSP (`connect-src 'self'`), HSTS, `X-Frame-Options: DENY`, Better Auth session & RBAC role validation, and automatic client version checking against `/version.json`.
+### Production Hardening Built In
+- **Strict Double-Entry Drawer Math:** Customer receipts add inflows; Supplier payouts (`debit`) and shop expenses strictly **subtract** from Cash Drawer / Bank without inflating daily receivables.
+- **ACID Multi-Line Stock & Sequence Integrity:** Sorted `SELECT ... FOR UPDATE` row locks per SKU prevent concurrent deadlocks and intra-invoice oversells; advisory transaction locks generate gap-free `INV-*` sequences.
+- **Server-Side RBAC Cost Privacy & Hardened HTTP:** `GET /api/erp/bootstrap` strips wholesale `avgCost`, `totalProfit`, batches, and owner alerts for counter staff; `vercel.json` enforces SHA-256 CSP (`script-src`), HSTS, `X-Frame-Options: DENY`; `src/server/app.ts` enforces 1 MB `bodyLimit`, per-IP rate limiting, `Idempotency-Key` deduplication, and timing-safe cron checks.
+- **Zero Formula-Injection Exports & Safe Backups:** Excel/CSV cells neutralize leading `=`, `+`, `-`, `@`, `\t`, `\r` payloads; JSON restores strip prototype-pollution keys and validate against strict Zod schemas.
+- **Asia/Karachi (`UTC+5`) Date Precision:** Dedicated PKT date helpers prevent midnight invoice/report date drift.
 
 ---
 
-## Project Structure
+## Repository Structure
 
 ```text
-RADIATOR-FACTORY-ERP/
-├── AGENTS.md                           # Mandatory AI Agent & Collaborator operating rules
-├── CONTRIBUTING.md                     # Setup, verify & release guide
-├── drizzle.config.ts                   # Drizzle Kit PostgreSQL migration config
-├── api/index.ts                        # Vercel Function entry wrapping Hono app
-├── .github/workflows/nightly-backup.yml# Automated nightly pg_dump backup archive
-├── src/
-│   ├── db/                             # Neon pool, Drizzle schema (16 tables) & Better Auth
-│   ├── server/                         # Hono routers, RBAC + X-Device-Name middleware, ACID tx
-│   ├── engine/                         # Pure costing, G1-G5 inventory, ledger, analytics & Vitest suite
-│   ├── lib/apiClient.ts                # Registered device identity & /api client
-│   ├── schemas/                        # Zod validation schemas & domain models
-│   ├── store/useErpStore.ts            # IndexedDB-persisted Zustand store + alerts + sync outbox
-│   ├── utils/                          # autoBackup, safeSync, versionEnforcer, idbStorage, whatsapp, exportPdf, exportExcel
-│   ├── components/                     # TopNav, DataTable (TanStack Table v9), FloatingDock, ReceiptModal, VersionGate
-│   └── views/                          # Dashboard, Approvals, Calendar, Invoices, Inventory, Godams, Ledgers, Cash, Reports, Setup
-└── vercel.json                         # Security headers & /api/* + SPA rewrites
+UMAIR-AUTOS-ERP/
+├── api/index.ts                          # Serverless / Vercel Hono handler entry
+├── docs/Umair-Autos-ERP-System-Proposal.pdf  # 13-page Umair Autos executive proposal
+├── public/
+│   ├── brand/                            # Official UA mark, light/dark banners & 1200x630 OG image
+│   ├── llms.txt                          # System summary for AI assistants
+│   ├── robots.txt & sitemap.xml          # Search/crawler rules
+│   └── version.json                      # Client release version gate manifest
+├── scripts/bump.cjs                      # Synced SemVer + changelog release bumper
+└── src/
+    ├── App.tsx & main.tsx                # Router shell, per-route titles, query polling & recovery
+    ├── components/                       # TopNav, ReceiptModal, ZReportModal, AuthModal, ErrorBoundary, PageHeader
+    ├── data/seedData.ts                  # Karachi-only G1-G5 godams, card brands & initial books
+    ├── db/                               # PostgreSQL pool (index.ts), 16-table Drizzle schema & Better Auth
+    ├── engine/                           # Pure business math (costing, inventory, ledger, analytics) + Vitest suite
+    ├── lib/apiClient.ts                  # Terminal identity + /api fetch client
+    ├── schemas/erpSchemas.ts             # Single source of truth Zod schemas & TypeScript contracts
+    ├── server/                           # Hono app, auth/role/device middleware & ACID Postgres transactions
+    ├── store/                            # useErpStore.ts + extracted pure storeHelpers.ts
+    ├── utils/                            # date (PKT), exportSafe, autoBackup, safeSync, exportPdf, exportExcel, whatsapp, pillMotion
+    └── views/                            # Dashboard, Approvals, Calendar, Inventory, Godams, Ledgers, Cash, Reporting, Setup
+        └── invoices/                     # Modular InvoiceDeskTab, InvoiceBuilderTab & InvoiceAgingTab
 ```
 
 ---
 
-## Quick Start & Quality Gates
+## Development & Verification
 
 ```bash
-# 1. Install exact locked dependencies
+# 1. Install dependencies from lockfile
 npm ci
 
-# 2. Run local development server
+# 2. Start local Vite development server
 npm run dev
 
-# 3. Run full mandatory verification suite (ESLint 0 warnings + Vitest + tsc --noEmit + Vite PWA build)
+# 3. Full quality gate (ESLint 0 warnings + 23 Vitest tests + tsc --noEmit + Vite PWA build)
 npm run verify
 
-# 4. Bump synchronized version (package.json, public/version.json, CHANGELOG.md)
+# 4. Synced version bump before tagging a release
 npm run bump
 ```
-
-Live Production Deployment: **[https://radiatorfactoryerp.vercel.app/](https://radiatorfactoryerp.vercel.app/)**
