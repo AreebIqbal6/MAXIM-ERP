@@ -324,15 +324,15 @@ export function App() {
   const activeNav: MainNavId = routeState === '404' ? 'dashboard' : routeState;
 
   const headerMap: Record<MainNavId, { breadcrumbs: string[]; title: string }> = {
-    dashboard: { breadcrumbs: ['Maxim Thermal', 'Overview'], title: 'Overview' },
-    approvals: { breadcrumbs: ['Maxim Thermal', 'Owner Sign-Off', 'Approvals'], title: 'Approvals' },
-    calendar: { breadcrumbs: ['Maxim Thermal', 'Schedule', 'Calendar'], title: 'Calendar' },
-    invoices: { breadcrumbs: ['Maxim Thermal', 'Billing', 'Invoice Desk'], title: 'Invoices' },
-    stock: { breadcrumbs: ['Maxim Thermal', 'Inventory', 'Godams G1–G5'], title: 'Stock & Godams' },
-    ledgers: { breadcrumbs: ['Maxim Thermal', 'Accounting', 'Ledgers'], title: 'Auto-Ledgers' },
-    cash: { breadcrumbs: ['Maxim Thermal', 'Cash Drawer', 'Expenses'], title: 'Cash & Expenses' },
-    reporting: { breadcrumbs: ['Maxim Thermal', 'Reporting', 'Analytics'], title: 'Reporting & Forecasting' },
-    setup: { breadcrumbs: ['Maxim Thermal', 'System', 'Opening Setup'], title: 'Opening Setup' },
+    dashboard: { breadcrumbs: ['Umair Autos', 'Home'], title: 'Shop Overview' },
+    approvals: { breadcrumbs: ['Umair Autos', 'Owner Sign-Off', 'Approvals'], title: 'Approvals' },
+    calendar: { breadcrumbs: ['Umair Autos', 'Schedule', 'Calendar'], title: 'Payment & Stock Schedule' },
+    invoices: { breadcrumbs: ['Umair Autos', 'Counter Billing', 'Bills'], title: 'Bills & Invoices' },
+    stock: { breadcrumbs: ['Umair Autos', 'Karachi Inventory', 'Godams G1–G5'], title: 'Stock & Godams' },
+    ledgers: { breadcrumbs: ['Umair Autos', 'Customer & Supplier', 'Accounts'], title: 'Customer & Supplier Accounts' },
+    cash: { breadcrumbs: ['Umair Autos', 'Shop Drawer', 'Cash & Expenses'], title: 'Cash & Expenses' },
+    reporting: { breadcrumbs: ['Umair Autos', 'Profit & Sales', 'Reports'], title: 'Profit & Sales Reports' },
+    setup: { breadcrumbs: ['Umair Autos', 'Shop Settings', 'Opening Setup'], title: 'Shop Setup & Backups' },
   };
 
   const showLegacyPageHeader = !['dashboard', 'approvals', 'calendar', 'invoices'].includes(activeNav);

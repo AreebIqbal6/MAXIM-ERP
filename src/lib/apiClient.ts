@@ -1,5 +1,5 @@
-const DEVICE_STORAGE_KEY = 'maxim_device_terminal_name';
-const DEFAULT_DEVICE_NAME = 'Main Counter PC';
+const DEVICE_STORAGE_KEY = 'umair_autos_device_terminal_name';
+const DEFAULT_DEVICE_NAME = 'Madina Plaza Counter PC';
 
 export function getRegisteredDeviceName(): string {
   try {

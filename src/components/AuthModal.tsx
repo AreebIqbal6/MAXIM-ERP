@@ -186,7 +186,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="operator@maximthermal.com"
+              placeholder="sheikh_umair1993@hotmail.com"
               className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]"
             />
             <input
@@ -204,12 +204,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full py-2.5 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] disabled:opacity-50 text-white text-[12.5px] font-semibold cursor-pointer btn-press"
             >
               {busy
-                ? 'Authenticating...'
+                ? 'Signing in...'
                 : !cloudConnected
-                  ? 'Standalone Local Mode (No Password Needed)'
+                  ? 'Local Offline Mode (No Password Needed)'
                   : mode === 'signin'
-                    ? 'Sign In to Maxim Cloud'
-                    : 'Create Cloud Account'}
+                    ? 'Sign In to Umair Autos Cloud'
+                    : 'Create Staff Account'}
             </button>
           </form>
         )}

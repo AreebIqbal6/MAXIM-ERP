@@ -40,7 +40,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   // New Product form state
   const [sku, setSku] = useState('');
-  const [brand, setBrand] = useState('Maxim');
+  const [brand, setBrand] = useState('King');
   const [prodName, setProdName] = useState('');
   const [prodCategory, setProdCategory] = useState<ProductCategory>('Radiator');
   const [prodSize, setProdSize] = useState('');
@@ -307,7 +307,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               Add New Radiator / Exchanger / Tank SKU
             </h2>
             <p className="text-[12px] text-[var(--text-muted)] m-0 mt-1">
-              Supports all Maxim Thermal divisions with dual pc/kg billing and initial G1–G5 allocation.
+              Supports King, Allwin, Force, Super Loads, Master, Fuji &amp; Aluminium radiators, tanks (per kg), and hose pipes across Karachi godams G1–G5.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12.5px]">

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 156" width="720" height="156">
+  <defs>
+    <linearGradient id="uaBrassL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ebd080" />
+      <stop offset="32%" stop-color="#c49738" />
+      <stop offset="55%" stop-color="#f2dc96" />
+      <stop offset="82%" stop-color="#9e721b" />
+      <stop offset="100%" stop-color="#cfa345" />
+    </linearGradient>
+  </defs>
+  <!-- UA Brass Square Mark -->
+  <g transform="translate(8, 12)">
+    <rect x="0" y="0" width="132" height="132" rx="12" fill="url(#uaBrassL)" stroke="#8b6214" stroke-width="2.5" />
+    <g fill="none" stroke="#16181c" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M27 26 L27 74 C27 96 42 105 60 105 C78 105 93 96 93 74 L93 26" stroke-width="13" />
+      <path d="M42 106 L74 26 L106 106" stroke-width="12" />
+      <path d="M53 81 L95 81" stroke-width="10" />
+    </g>
+  </g>
+  <!-- Wordmark matching card typography -->
+  <text x="164" y="88" font-family="Georgia, 'Times New Roman', serif" font-size="64" font-weight="700" letter-spacing="2.5" fill="#181b20">UMAIR AUTOS</text>
+  <rect x="166" y="102" width="468" height="2.5" fill="#b8892d" />
+  <text x="166" y="132" font-family="'Segoe UI', Arial, sans-serif" font-size="23" font-weight="600" letter-spacing="3.6" fill="#4b5563">WHOLESALE RADIATOR DEALER</text>
+</svg>

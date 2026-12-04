@@ -30,7 +30,7 @@ export async function exportReceiptElementToPdf(
   const calculatedHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
   pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, calculatedHeight);
-  pdf.save(`Maxim-Thermal-${invoiceId}.pdf`);
+  pdf.save(`Umair-Autos-${invoiceId}.pdf`);
 }
 
 /**
@@ -42,16 +42,16 @@ export function buildInvoicePdfBytes(invoice: Invoice): Uint8Array {
 
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(16);
-  pdf.setTextColor(15, 42, 77);
-  pdf.text('MAXIM THERMAL ENGINEERING', 105, 16, { align: 'center' });
+  pdf.setTextColor(24, 27, 32);
+  pdf.text('UMAIR AUTOS — WHOLESALE RADIATOR DEALER', 105, 16, { align: 'center' });
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(80, 88, 102);
-  pdf.text('SALES INVOICE / CHALLAN  ·  Hotline: +92 331 2448064', 105, 22, { align: 'center' });
+  pdf.text('SALES BILL  ·  S.M. Waleed: 0333-3018956  ·  M. Umair: 0334-3978359', 105, 22, { align: 'center' });
 
-  pdf.setDrawColor(198, 40, 40);
-  pdf.setLineWidth(0.6);
+  pdf.setDrawColor(184, 137, 45);
+  pdf.setLineWidth(0.7);
   pdf.line(14, 26, 196, 26);
 
   pdf.setFontSize(9.5);
@@ -122,7 +122,7 @@ export function buildInvoicePdfBytes(invoice: Invoice): Uint8Array {
   pdf.setFontSize(7.5);
   pdf.setTextColor(110, 110, 110);
   pdf.text(
-    'Plot #257, Sec-5 Korangi Industrial Area, Karachi · Factory: Rasool Pur, Faisalabad · Workshop: Shera Kot, Lahore',
+    'Madina Plaza, Shop # G-11, M.A. Jinnah Road, Near Saeed Manzil, Karachi · sheikh_umair1993@hotmail.com',
     105,
     284,
     { align: 'center' }

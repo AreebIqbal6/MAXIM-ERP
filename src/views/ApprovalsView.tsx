@@ -40,7 +40,7 @@ export const ApprovalsView: React.FC<{ onShowToast: (msg: string) => void }> = (
   const [reqType, setReqType] = useState<ApprovalType>('Discount');
   const [reqTitle, setReqTitle] = useState('');
   const [reqAmount, setReqAmount] = useState('');
-  const [reqTarget, setReqTarget] = useState(customers[1]?.name ?? 'Naeem Quetta');
+  const [reqTarget, setReqTarget] = useState(customers[1]?.name ?? 'Plaza Auto Cooling');
   const [reqReason, setReqReason] = useState('');
   const [reqProductId, setReqProductId] = useState(products[0]?.id ?? '');
   const [reqGodam, setReqGodam] = useState<GodamId>('G1');

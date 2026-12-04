@@ -208,7 +208,7 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
                 type="button"
                 onClick={() => {
                   setDeviceName(terminalInput);
-                  onShowToast(`Terminal registered as "${terminalInput.trim() || 'Main Counter PC'}"`);
+                  onShowToast(`Terminal registered as "${terminalInput.trim() || 'Madina Plaza Counter PC'}"`);
                 }}
                 className="px-3 py-2 rounded-xl bg-[var(--brand-navy)] text-white text-[11.5px] font-semibold cursor-pointer btn-press shrink-0"
               >
@@ -312,25 +312,25 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
         <div className="space-y-3">
           <div className="inline-flex items-center gap-2 text-[14px] font-bold maxim-bar text-[var(--text-primary)]">
             <CloudCheck size={16} className="text-[var(--accent-emerald)]" />
-            <span>Automatic Backup Vault &amp; Sync Engine</span>
+            <span>Shop Backups &amp; Cloud Sync</span>
           </div>
 
           <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11.5px] space-y-1.5">
             <div className="flex justify-between">
-              <span className="text-[var(--text-muted)]">Cloud Backend Mode</span>
+              <span className="text-[var(--text-muted)]">Storage Mode</span>
               <strong className="text-[var(--text-primary)]">
                 {apiHealth?.mode === 'neon-postgres'
-                  ? 'Neon Postgres + Hono API'
-                  : 'Standalone IndexedDB Vault'}
+                  ? 'Live Cloud Sync Connected'
+                  : 'Local Offline Mode (Safe on PC)'}
               </strong>
             </div>
             <div className="flex justify-between tabular-nums">
-              <span className="text-[var(--text-muted)]">Pending Outbox Queue</span>
+              <span className="text-[var(--text-muted)]">Unsynced Entries</span>
               <strong className="text-[var(--brand-crimson)]">{pendingSyncCount}</strong>
             </div>
             <div className="flex justify-between tabular-nums">
-              <span className="text-[var(--text-muted)]">Rolling Snapshots Stored</span>
-              <strong className="text-[var(--accent-emerald)]">{snapshots.length} snapshots</strong>
+              <span className="text-[var(--text-muted)]">Auto-Saved Snapshots</span>
+              <strong className="text-[var(--accent-emerald)]">{snapshots.length} saved</strong>
             </div>
             {linkedFolder && (
               <div className="flex justify-between">
@@ -417,12 +417,12 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
                   openingPayable,
                   startDate,
                 });
-                onShowToast('Downloaded full Maxim Thermal ERP backup archive');
+                onShowToast('Downloaded full Umair Autos backup file (.json)');
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
             >
               <DownloadSimple size={14} />
-              <span>Export Full Vault (.json)</span>
+              <span>Export Full Backup (.json)</span>
             </button>
 
             <input
@@ -450,7 +450,7 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[11.5px] font-semibold cursor-pointer btn-press"
             >
               <UploadSimple size={14} />
-              <span>Restore Vault (.json)</span>
+              <span>Restore Backup (.json)</span>
             </button>
 
             <button
@@ -459,13 +459,13 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
                 const res = await runSyncFlush();
                 onShowToast(
                   res.status === 'local-only'
-                    ? `IndexedDB vault active (${res.remaining} mutations stored locally)`
-                    : `Synced ${res.flushed} queued mutations`
+                    ? `Local offline storage active (${res.remaining} entries saved safely on this PC)`
+                    : `Synced ${res.flushed} entries to cloud`
                 );
               }}
               className="px-3.5 py-1.5 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[11.5px] font-semibold cursor-pointer btn-press"
             >
-              Flush Sync Queue
+              Sync Now
             </button>
 
             {pendingSyncCount > 0 && (
@@ -474,11 +474,11 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
                 onClick={async () => {
                   await clearSyncQueue();
                   await refreshSyncCount();
-                  onShowToast('Cleared offline sync outbox');
+                  onShowToast('Cleared pending sync queue');
                 }}
                 className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] text-[11.5px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
-                Clear Outbox
+                Clear Queue
               </button>
             )}
           </div>
@@ -507,12 +507,12 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
           type="button"
           onClick={() => {
             resetDemoData();
-            onShowToast('Restored Maxim Thermal factory demo dataset');
+            onShowToast('Restored Umair Autos Karachi sample dataset');
           }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-[var(--accent-coral)]/40 text-[var(--accent-coral)] text-[12.5px] font-medium hover:bg-[var(--accent-coral-soft)] cursor-pointer btn-press"
         >
           <ArrowCounterClockwise size={15} />
-          <span>Reset to Initial Factory Data</span>
+          <span>Reset to Initial Shop Data</span>
         </button>
       </section>
     </div>

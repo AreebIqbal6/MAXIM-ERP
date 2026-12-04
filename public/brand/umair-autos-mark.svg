@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="uaBrass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ebd080" />
+      <stop offset="32%" stop-color="#c49738" />
+      <stop offset="55%" stop-color="#f2dc96" />
+      <stop offset="82%" stop-color="#9e721b" />
+      <stop offset="100%" stop-color="#cfa345" />
+    </linearGradient>
+    <linearGradient id="uaShine" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.12" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.08" />
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="18" fill="url(#uaBrass)" />
+  <rect x="8" y="8" width="240" height="240" rx="18" fill="url(#uaShine)" stroke="#8b6214" stroke-width="4" />
+  <!-- Interlocked UA Monogram matching Umair Autos card -->
+  <g fill="none" stroke="#16181c" stroke-linecap="square" stroke-linejoin="miter">
+    <!-- U Stroke -->
+    <path d="M56 54 L56 144 C56 186 84 202 118 202 C152 202 180 186 180 144 L180 54" stroke-width="24" />
+    <!-- A Stroke overlapping cleanly -->
+    <path d="M84 202 L144 54 L204 202" stroke-width="22" />
+    <path d="M104 156 L184 156" stroke-width="18" />
+  </g>
+</svg>

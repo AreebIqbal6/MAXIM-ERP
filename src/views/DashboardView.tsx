@@ -211,16 +211,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Screen 1 Invelo Greeting Header */}
+      {/* Shop Greeting Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
         <div>
           <h1 className="text-[26px] sm:text-[31px] font-bold tracking-[-0.03em] text-[var(--text-primary)] leading-tight">
-            {getGreetingPrefix()}, Maxim Team
+            {getGreetingPrefix()}, Umair Autos
           </h1>
           <p className="text-[13px] text-[var(--text-muted)] mt-1">
-            {openPartyBalances.length} open party khata · {pendingApprovals.length} approvals queued ·{' '}
-            <span className="text-[var(--brand-crimson)] font-semibold">
-              {lowStockSkus.length} SKUs at reorder
+            Madina Plaza, M.A. Jinnah Road, Karachi · {openPartyBalances.length} open party accounts · {pendingApprovals.length} approvals waiting ·{' '}
+            <span className="text-[var(--accent-coral)] font-semibold">
+              {lowStockSkus.length} items low in stock
             </span>
           </p>
         </div>
@@ -232,7 +232,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer btn-press shadow-xs"
           >
             <Plus size={13} weight="bold" />
-            <span>Transfer Godam</span>
+            <span>Move Stock</span>
           </button>
           <button
             type="button"
@@ -240,7 +240,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] text-white text-[12px] font-semibold cursor-pointer btn-press shadow-[var(--shadow-pill)]"
           >
             <Receipt size={14} weight="bold" />
-            <span>Create an invoice</span>
+            <span>Create New Bill</span>
           </button>
         </div>
       </div>
@@ -248,16 +248,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Row 1: Hero Collected & Invoiced Spline Card */}
       <section className="cadra-card relative overflow-hidden p-5 sm:p-6">
         <img
-          src="/brand/maxim-map-texture.png"
+          src="/brand/umair-autos-mark.svg"
           alt=""
           aria-hidden="true"
-          className="pointer-events-none select-none absolute -right-8 -bottom-10 w-80 opacity-[0.045] object-contain"
+          className="pointer-events-none select-none absolute -right-4 -bottom-6 w-48 opacity-[0.04] object-contain"
         />
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
           <div>
             <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              BILLED &amp; COLLECTED OUTPUT · GODAMS G1–G5
+              TOTAL SALES &amp; COLLECTIONS · KARACHI GODAMS G1–G5
             </div>
             <div className="flex flex-wrap items-baseline gap-3 mt-1">
               <div className="text-[30px] sm:text-[34px] font-bold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums leading-none">

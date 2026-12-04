@@ -95,7 +95,7 @@ export const CalendarView: React.FC<{
   const [evtDate, setEvtDate] = useState('2026-12-05');
   const [evtTitle, setEvtTitle] = useState('');
   const [evtCategory, setEvtCategory] = useState<ScheduleCategory>('invoice_due');
-  const [evtParty, setEvtParty] = useState('Naeem Quetta');
+  const [evtParty, setEvtParty] = useState('Plaza Auto Cooling');
   const [evtAmount, setEvtAmount] = useState('0');
 
   const mergedEvents = useMemo<ScheduleEvent[]>(() => {
@@ -198,7 +198,7 @@ export const CalendarView: React.FC<{
     const party = customers.find((c) =>
       evt.partyOrGodam.toLowerCase().includes(c.name.toLowerCase())
     );
-    const msg = `Maxim Thermal Engineering Reminder: ${evt.title} (${evt.partyOrGodam}) scheduled on ${evt.date}${evt.amount > 0 ? ` — Rs ${evt.amount.toLocaleString()}` : ''}.`;
+    const msg = `Umair Autos (Karachi) Reminder: ${evt.title} (${evt.partyOrGodam}) scheduled on ${evt.date}${evt.amount > 0 ? ` — Rs ${evt.amount.toLocaleString()}` : ''}.`;
     toast(`Reminder prepared for ${evt.refId ?? evt.title}`, {
       action: {
         label: 'Open WhatsApp',

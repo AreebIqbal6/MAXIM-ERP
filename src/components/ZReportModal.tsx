@@ -77,14 +77,17 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
 
         <div className="p-4 bg-[#e5e7eb] flex justify-center">
           <div
-            id="maxim-zreport-sheet"
-            className="w-[302px] bg-white text-[#111827] p-4 border border-[#d1d5db] font-mono text-[11px] space-y-2.5"
+            id="umair-zreport-sheet"
+            className="w-[302px] bg-white text-[#181b20] p-4 border border-[#d1d5db] font-mono text-[11px] space-y-2.5"
           >
-            <div className="text-center border-b-2 border-[#0f2a4d] pb-2">
-              <div className="font-bold text-[12px] text-[#0f2a4d]">
-                MAXIM THERMAL ENGINEERING
+            <div className="text-center border-b-2 border-[#181b20] pb-2">
+              <div className="font-bold text-[12.5px] text-[#181b20]">
+                UMAIR AUTOS &middot; KARACHI
               </div>
-              <div className="mt-1 py-0.5 bg-[#0f2a4d] text-white text-[10px] font-bold uppercase tracking-wider">
+              <div className="text-[9px] text-[#68707d]">
+                Madina Plaza, Shop # G-11, M.A. Jinnah Rd
+              </div>
+              <div className="mt-1 py-0.5 bg-[#181b20] text-[#ebd080] text-[10px] font-bold uppercase tracking-wider">
                 DAILY Z-REPORT
               </div>
             </div>

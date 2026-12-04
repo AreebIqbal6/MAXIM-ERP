@@ -79,7 +79,7 @@ export function createErpApp() {
   app.get('/health', (c) => {
     return c.json({
       ok: true,
-      service: 'maxim-thermal-erp',
+      service: 'umair-autos-erp',
       mode: isDatabaseConfigured() ? 'neon-postgres' : 'standalone-local',
       timestamp: new Date().toISOString(),
     });

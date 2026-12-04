@@ -25,7 +25,7 @@ export async function exportErpWorkbookExcel(input: {
   openingPayable: number;
 }): Promise<void> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Maxim Thermal Engineering ERP';
+  wb.creator = 'Umair Autos ERP (Karachi)';
   wb.created = new Date();
 
   const summary = computeMonthlySummary({
@@ -38,13 +38,13 @@ export async function exportErpWorkbookExcel(input: {
   });
 
   // Sheet 1: Executive Summary
-  const wsSummary = wb.addWorksheet('Executive Summary');
+  const wsSummary = wb.addWorksheet('Shop Summary');
   wsSummary.columns = [
-    { header: 'Maxim Thermal Engineering — ERP Metric', key: 'metric', width: 42 },
+    { header: 'Umair Autos (Karachi) — Summary Metric', key: 'metric', width: 42 },
     { header: 'Amount (PKR)', key: 'value', width: 22 },
   ];
   wsSummary.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  wsSummary.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+  wsSummary.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF181B20' } };
 
   [
     { metric: 'Total Sales Revenue', value: summary.revenue },
@@ -159,7 +159,7 @@ export async function exportErpWorkbookExcel(input: {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Maxim-Thermal-ERP-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.download = `Umair-Autos-Karachi-ERP-${new Date().toISOString().slice(0, 10)}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -170,7 +170,7 @@ export async function exportErpWorkbookExcel(input: {
  */
 export async function buildSingleInvoiceExcelBytes(invoice: Invoice): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Maxim Thermal Engineering ERP';
+  wb.creator = 'Umair Autos ERP (Karachi)';
   const ws = wb.addWorksheet(invoice.id);
 
   ws.columns = [
@@ -184,17 +184,17 @@ export async function buildSingleInvoiceExcelBytes(invoice: Invoice): Promise<Ui
 
   ws.mergeCells('A1:F1');
   const title = ws.getCell('A1');
-  title.value = 'MAXIM THERMAL ENGINEERING — SALES INVOICE / CHALLAN';
-  title.font = { bold: true, size: 13, color: { argb: 'FF0F2A4D' } };
+  title.value = 'UMAIR AUTOS (KARACHI) — SALES BILL';
+  title.font = { bold: true, size: 13, color: { argb: 'FF181B20' } };
   title.alignment = { horizontal: 'center' };
 
-  ws.addRow(['Invoice #:', invoice.id, 'Date:', invoice.date, 'Mode:', invoice.paymentMethod]);
+  ws.addRow(['Bill #:', invoice.id, 'Date:', invoice.date, 'Mode:', invoice.paymentMethod]);
   ws.addRow(['Customer:', invoice.customerName, invoice.dueDate ? 'Due Date:' : '', invoice.dueDate ?? '', '', '']);
   ws.addRow([]);
 
   const hdr = ws.addRow(['S.No', 'Product & Brand', 'Size', 'Qty / Weight', 'Rate (Rs)', 'Amount (Rs)']);
   hdr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  hdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+  hdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF181B20' } };
 
   invoice.lines.forEach((line, idx) => {
     ws.addRow([

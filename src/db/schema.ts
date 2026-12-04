@@ -157,7 +157,7 @@ export const stockBatches = pgTable(
     godamId: text('godam_id').notNull(),
     qty: integer('qty').notNull(),
     unitCost: integer('unit_cost').notNull(),
-    deviceName: text('device_name').notNull().default('Main Counter PC'),
+    deviceName: text('device_name').notNull().default('Madina Plaza Counter PC'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [index('stock_batches_prod_date_idx').on(table.productId, table.date)]
@@ -219,7 +219,7 @@ export const invoices = pgTable(
     paidAmount: integer('paid_amount').notNull().default(0),
     subtotal: integer('subtotal').notNull(),
     totalProfit: integer('total_profit').notNull(),
-    deviceName: text('device_name').notNull().default('Main Counter PC'),
+    deviceName: text('device_name').notNull().default('Madina Plaza Counter PC'),
     idempotencyKey: text('idempotency_key'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -268,7 +268,7 @@ export const ledgerEntries = pgTable(
     debit: integer('debit').notNull().default(0),
     credit: integer('credit').notNull().default(0),
     note: text('note').notNull().default(''),
-    deviceName: text('device_name').notNull().default('Main Counter PC'),
+    deviceName: text('device_name').notNull().default('Madina Plaza Counter PC'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [index('ledger_party_date_idx').on(table.partyId, table.date)]
@@ -283,7 +283,7 @@ export const expenses = pgTable(
     category: text('category').notNull(),
     amount: integer('amount').notNull(),
     method: text('method').notNull(), // Cash | Bank
-    deviceName: text('device_name').notNull().default('Main Counter PC'),
+    deviceName: text('device_name').notNull().default('Madina Plaza Counter PC'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [index('expenses_date_idx').on(table.date)]
@@ -298,7 +298,7 @@ export const shifts = pgTable('shifts', {
   variance: integer('variance').notNull(),
   bankTotal: integer('bank_total').notNull(),
   note: text('note').notNull().default(''),
-  deviceName: text('device_name').notNull().default('Main Counter PC'),
+  deviceName: text('device_name').notNull().default('Madina Plaza Counter PC'),
 });
 
 export const approvals = pgTable('approvals', {

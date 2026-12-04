@@ -115,9 +115,9 @@ function escapeSql(val: string): string {
 
 export function generateInvoiceSql(invoice: Invoice): string {
   const lines = [
-    `-- Maxim Thermal Engineering — Invoice Backup (${invoice.id})`,
+    `-- Umair Autos (Karachi) — Bill Backup (${invoice.id})`,
     `-- Generated: ${new Date().toISOString()}`,
-    `INSERT INTO public.invoices (id, date, due_date, customer_id, customer_name, is_walking, payment_method, paid_amount, subtotal, total_profit, device_name) VALUES ('${escapeSql(invoice.id)}', '${escapeSql(invoice.date)}', ${invoice.dueDate ? `'${escapeSql(invoice.dueDate)}'` : 'NULL'}, '${escapeSql(invoice.customerId)}', '${escapeSql(invoice.customerName)}', ${invoice.isWalking}, '${escapeSql(invoice.paymentMethod)}', ${invoice.paidAmount}, ${invoice.subtotal}, ${invoice.totalProfit}, '${escapeSql(invoice.deviceName ?? 'Main Counter PC')}');`,
+    `INSERT INTO public.invoices (id, date, due_date, customer_id, customer_name, is_walking, payment_method, paid_amount, subtotal, total_profit, device_name) VALUES ('${escapeSql(invoice.id)}', '${escapeSql(invoice.date)}', ${invoice.dueDate ? `'${escapeSql(invoice.dueDate)}'` : 'NULL'}, '${escapeSql(invoice.customerId)}', '${escapeSql(invoice.customerName)}', ${invoice.isWalking}, '${escapeSql(invoice.paymentMethod)}', ${invoice.paidAmount}, ${invoice.subtotal}, ${invoice.totalProfit}, '${escapeSql(invoice.deviceName ?? 'Madina Plaza Counter PC')}');`,
   ];
 
   for (const line of invoice.lines) {
@@ -165,7 +165,7 @@ async function writeInvoiceArchiveToRoot(
     const month = monthNames[dt.getUTCMonth()] || 'GENERAL';
     const dayStr = invoice.date;
 
-    const rootDir = await rootHandle.getDirectoryHandle('MAXIM_ERP_BACKUP', { create: true });
+    const rootDir = await rootHandle.getDirectoryHandle('UMAIR_AUTOS_BACKUP', { create: true });
     const ordersDir = await rootDir.getDirectoryHandle('ORDERS', { create: true });
     const yDir = await ordersDir.getDirectoryHandle(year, { create: true });
     const mDir = await yDir.getDirectoryHandle(month, { create: true });
@@ -316,7 +316,7 @@ export async function saveInvoiceBackupBundle(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Maxim-Thermal-${invoice.id}-backup.sql`;
+  a.download = `Umair-Autos-${invoice.id}-backup.sql`;
   a.click();
   URL.revokeObjectURL(url);
   return 'download';
@@ -340,7 +340,7 @@ export interface FullErpBackupPayload {
 
 export function downloadFullErpJsonBackup(state: FullErpBackupPayload): void {
   const payload: FullErpBackupPayload = {
-    system: 'Maxim Thermal Engineering — Radiator Factory ERP',
+    system: 'Umair Autos — Wholesale Radiator Dealer ERP (Karachi)',
     exportedAt: new Date().toISOString(),
     ...state,
   };
@@ -350,7 +350,7 @@ export function downloadFullErpJsonBackup(state: FullErpBackupPayload): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Maxim-Thermal-Full-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `Umair-Autos-Full-Backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }

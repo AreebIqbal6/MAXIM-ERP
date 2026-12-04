@@ -148,9 +148,9 @@ describe('Multi-Godam Inventory & Fallback Fulfillment', () => {
 
 describe('Ledger, Daily Receivables & Cash Drawer', () => {
   const customer: Customer = {
-    id: 'c-naeem',
-    name: 'Naeem Quetta',
-    city: 'Quetta',
+    id: 'c-plaza',
+    name: 'Plaza Auto Cooling',
+    city: 'Karachi',
     isWalking: false,
     openingReceivable: 0,
   };
@@ -159,8 +159,8 @@ describe('Ledger, Daily Receivables & Cash Drawer', () => {
     {
       id: 'l1',
       date: '2026-11-28',
-      partyId: 'c-naeem',
-      partyName: 'Naeem Quetta',
+      partyId: 'c-plaza',
+      partyName: 'Plaza Auto Cooling',
       partyType: 'Customer',
       entryType: 'Bill',
       method: 'Ledger',
@@ -171,8 +171,8 @@ describe('Ledger, Daily Receivables & Cash Drawer', () => {
     {
       id: 'l2',
       date: '2026-11-29',
-      partyId: 'c-naeem',
-      partyName: 'Naeem Quetta',
+      partyId: 'c-plaza',
+      partyName: 'Plaza Auto Cooling',
       partyType: 'Customer',
       entryType: 'Payment',
       method: 'Cash',
@@ -183,8 +183,8 @@ describe('Ledger, Daily Receivables & Cash Drawer', () => {
     {
       id: 'l3',
       date: '2026-11-29',
-      partyId: 'c-naeem',
-      partyName: 'Naeem Quetta',
+      partyId: 'c-plaza',
+      partyName: 'Plaza Auto Cooling',
       partyType: 'Customer',
       entryType: 'Payment',
       method: 'Bank',
@@ -195,8 +195,8 @@ describe('Ledger, Daily Receivables & Cash Drawer', () => {
     {
       id: 'l4',
       date: '2026-11-29',
-      partyId: 'c-naeem',
-      partyName: 'Naeem Quetta',
+      partyId: 'c-plaza',
+      partyName: 'Plaza Auto Cooling',
       partyType: 'Customer',
       entryType: 'Payment',
       method: 'Cash',
@@ -229,7 +229,7 @@ describe('Ledger, Daily Receivables & Cash Drawer', () => {
     },
   ];
 
-  it('tracks exact Naeem Quetta ledger balance (5 lac - 2.5 lac = 2.5 lac)', () => {
+  it('tracks exact Plaza Auto Cooling (Karachi) ledger balance (5 lac - 2.5 lac = 2.5 lac)', () => {
     const bal = computeCustomerBalance(customer, entries);
     expect(bal.totalBilled).toBe(500000);
     expect(bal.totalPaid).toBe(250000);
@@ -254,8 +254,8 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     {
       id: 'INV-1',
       date: '2026-11-28',
-      customerId: 'c-naeem',
-      customerName: 'Naeem Quetta',
+      customerId: 'c-plaza',
+      customerName: 'Plaza Auto Cooling',
       isWalking: false,
       paymentMethod: 'Credit',
       paidAmount: 250000,
@@ -294,7 +294,7 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     const summary = computeMonthlySummary({
       invoices,
       products: [sampleProduct],
-      customers: [{ id: 'c-naeem', name: 'Naeem Quetta', city: 'Quetta', isWalking: false, openingReceivable: 0 }],
+      customers: [{ id: 'c-plaza', name: 'Plaza Auto Cooling', city: 'Karachi', isWalking: false, openingReceivable: 0 }],
       ledgerEntries: [],
       expenses: [{ id: 'x1', date: '2026-11-28', title: 'Labor', category: 'Factory Labor', amount: 12000, method: 'Cash' }],
       openingPayable: 25000,
@@ -322,17 +322,17 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     expect(negQty.success).toBe(false);
   });
 
-  it('formats Pakistani phone numbers and Maxim WhatsApp invoice URLs cleanly', async () => {
-    expect(formatPhoneNumberForWhatsApp('0331-2448064')).toBe('923312448064');
-    expect(formatPhoneNumberForWhatsApp('3312448064')).toBe('923312448064');
+  it('formats Pakistani phone numbers and Umair Autos WhatsApp bill URLs cleanly', async () => {
+    expect(formatPhoneNumberForWhatsApp('0333-3018956')).toBe('923333018956');
+    expect(formatPhoneNumberForWhatsApp('3343978359')).toBe('923343978359');
 
-    const msg = generateInvoiceWhatsAppText(invoices[0], { netBalanceDue: 250000 });
-    expect(msg).toContain('MAXIM THERMAL ENGINEERING');
+    const msg = generateInvoiceWhatsAppText(invoices[0]);
+    expect(msg).toContain('UMAIR AUTOS');
     expect(msg).toContain('INV-1');
-    expect(msg).toContain('250,000');
+    expect(msg).not.toContain('[G1]');
 
-    const url = buildWhatsAppUrl(msg, '0331-2448064');
-    expect(url.startsWith('https://api.whatsapp.com/send?phone=923312448064&text=')).toBe(true);
+    const url = buildWhatsAppUrl(msg, '0333-3018956');
+    expect(url.startsWith('https://api.whatsapp.com/send?phone=923333018956&text=')).toBe(true);
 
     await idbSet('test_erp_key', { count: 42 });
     const loaded = await idbGet('test_erp_key', { count: 0 });
@@ -405,14 +405,14 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
 
   it('computes Invelo Receivables Health & Aging summary accurately from live khata state', () => {
     const customers: Customer[] = [
-      { id: 'c-naeem', name: 'Naeem Quetta', city: 'Quetta', isWalking: false, openingReceivable: 0 },
+      { id: 'c-plaza', name: 'Plaza Auto Cooling', city: 'Karachi', isWalking: false, openingReceivable: 0 },
     ];
     const ledgerEntries: LedgerEntry[] = [
       {
         id: 'l-b1',
         date: '2026-11-28',
-        partyId: 'c-naeem',
-        partyName: 'Naeem Quetta',
+        partyId: 'c-plaza',
+        partyName: 'Plaza Auto Cooling',
         partyType: 'Customer',
         entryType: 'Bill',
         method: 'Ledger',
@@ -423,8 +423,8 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
       {
         id: 'l-p1',
         date: '2026-11-29',
-        partyId: 'c-naeem',
-        partyName: 'Naeem Quetta',
+        partyId: 'c-plaza',
+        partyName: 'Plaza Auto Cooling',
         partyType: 'Customer',
         entryType: 'Payment',
         method: 'Cash',
@@ -540,7 +540,7 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     const freshCust: Customer = {
       id: 'c-credit-test',
       name: 'Credit Party',
-      city: 'Lahore',
+      city: 'Karachi',
       isWalking: false,
       openingReceivable: 0,
     };

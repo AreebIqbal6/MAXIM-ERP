@@ -13,8 +13,8 @@ export interface RequestActorContext {
 }
 
 function sanitizeDeviceName(raw: string | undefined): string {
-  const cleaned = (raw ?? 'Main Counter PC').replace(/[^a-zA-Z0-9 ._\-/()]/g, '').trim();
-  return cleaned.slice(0, 48) || 'Main Counter PC';
+  const cleaned = (raw ?? 'Madina Plaza Counter PC').replace(/[^a-zA-Z0-9 ._\-/()]/g, '').trim();
+  return cleaned.slice(0, 48) || 'Madina Plaza Counter PC';
 }
 
 function normalizeRole(raw: unknown): OperatorRole {

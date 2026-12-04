@@ -102,7 +102,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   }[] = [
     {
       id: 'dashboard',
-      label: 'Overview',
+      label: 'Home',
       icon: (active) => <House size={16} weight={active ? 'fill' : 'regular'} />,
     },
     {
@@ -113,23 +113,23 @@ export const TopNav: React.FC<TopNavProps> = ({
     },
     {
       id: 'calendar',
-      label: 'Calendar',
+      label: 'Schedule',
       icon: (active) => <CalendarBlank size={16} weight={active ? 'fill' : 'regular'} />,
     },
     {
       id: 'invoices',
-      label: 'Invoices',
+      label: 'Bills',
       icon: (active) => <FileText size={16} weight={active ? 'fill' : 'regular'} />,
     },
     {
       id: 'stock',
-      label: 'Godams',
+      label: 'Stock',
       icon: (active) => <Package size={16} weight={active ? 'fill' : 'regular'} />,
       badge: lowStockCount,
     },
     {
       id: 'ledgers',
-      label: 'Ledgers',
+      label: 'Accounts',
       icon: (active) => <BookOpen size={16} weight={active ? 'fill' : 'regular'} />,
       badge: openReceivablesCount,
     },
@@ -151,14 +151,14 @@ export const TopNav: React.FC<TopNavProps> = ({
         type="button"
         onClick={() => onSelectNav('dashboard')}
         className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
-        aria-label="Maxim Thermal Engineering Overview"
+        aria-label="Umair Autos Home"
       >
         <img
-          src={theme === 'dark' ? '/brand/maxim-logo-dark.png' : '/brand/maxim-logo-cutout.png'}
-          alt="Maxim Thermal Engineering"
-          width={168}
-          height={38}
-          className="h-8 sm:h-9 w-auto object-contain transition-transform duration-150 group-active:scale-95"
+          src={theme === 'dark' ? '/brand/umair-autos-logo-dark.png' : '/brand/umair-autos-logo.png'}
+          alt="Umair Autos — Wholesale Radiator Dealer"
+          width={185}
+          height={40}
+          className="h-9 sm:h-10 w-auto object-contain transition-transform duration-150 group-active:scale-95"
         />
       </button>
 
@@ -262,7 +262,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)]">
               <div>
                 <span className="text-[12.5px] font-semibold text-[var(--text-primary)] block">
-                  Owner Activity &amp; Plant Alerts
+                  Owner Activity &amp; Shop Alerts
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
                   <Desktop size={11} />
@@ -419,7 +419,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               : 'bg-[var(--brand-navy)] text-white border-[var(--border-subtle)]'
           }`}
         >
-          MT
+          UA
         </button>
       </div>
     </header>

@@ -14,7 +14,7 @@ function createAuthInstance() {
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:5173');
 
   return betterAuth({
-    appName: 'Maxim Thermal Engineering ERP',
+    appName: 'Umair Autos ERP (Karachi)',
     baseURL,
     secret: process.env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db, {
@@ -38,7 +38,7 @@ function createAuthInstance() {
         deviceName: {
           type: 'string',
           required: false,
-          defaultValue: 'Main Counter PC',
+          defaultValue: 'Madina Plaza Counter PC',
         },
       },
     },

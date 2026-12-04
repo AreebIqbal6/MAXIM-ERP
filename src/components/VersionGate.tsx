@@ -84,7 +84,7 @@ export const VersionGate: React.FC = () => {
         <span>
           {reloading
             ? 'Updating workspace...'
-            : `Maxim ERP v${newVersion} Ready — Tap to Update`}
+            : `Umair Autos ERP v${newVersion} Ready — Tap to Update`}
         </span>
       </button>
     </div>

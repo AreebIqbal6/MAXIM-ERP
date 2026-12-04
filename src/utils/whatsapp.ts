@@ -1,7 +1,7 @@
 import type { Invoice } from '../schemas/erpSchemas';
 
 /**
- * Normalizes Pakistani phone numbers (e.g. 0331-2448064 -> 923312448064) for wa.me links.
+ * Normalizes Pakistani phone numbers (e.g. 0333-3018956 -> 923333018956) for wa.me links.
  */
 export function formatPhoneNumberForWhatsApp(rawPhone: string): string {
   if (!rawPhone) return '';
@@ -19,8 +19,7 @@ export function formatPhoneNumberForWhatsApp(rawPhone: string): string {
 }
 
 export function generateInvoiceWhatsAppText(
-  invoice: Invoice,
-  options?: { previousBalance?: number; netBalanceDue?: number }
+  invoice: Invoice
 ): string {
   const lines = invoice.lines
     .map((line, idx) => {
@@ -28,40 +27,25 @@ export function generateInvoiceWhatsAppText(
         line.unitMode === 'kg'
           ? `${line.qty} pc (${line.weightKg} kg) @ Rs ${line.sellRate.toLocaleString()}/kg`
           : `${line.qty} pc @ Rs ${line.sellRate.toLocaleString()}/pc`;
-      return `${idx + 1}. *${line.brand} ${line.productName}* [${line.godam}]\n   ${unitDetail} = *Rs ${line.lineTotal.toLocaleString()}*`;
+      return `${idx + 1}. *${line.brand} ${line.productName}*\n   ${unitDetail} = *Rs ${line.lineTotal.toLocaleString()}*`;
     })
     .join('\n');
 
-  const balanceDue = Math.max(0, invoice.subtotal - invoice.paidAmount);
   const parts = [
-    `*MAXIM THERMAL ENGINEERING*`,
-    `_Radiators, Coils & Heat Exchanger Solutions_`,
+    `*UMAIR AUTOS*`,
+    `_Wholesale Radiator Dealer · Karachi_`,
     `--------------------------------`,
-    `*Invoice #:* ${invoice.id}`,
+    `*Bill #:* ${invoice.id}`,
     `*Date:* ${invoice.date}`,
     `*Customer:* ${invoice.customerName}`,
     `*Payment:* ${invoice.paymentMethod}`,
     `--------------------------------`,
     lines,
     `--------------------------------`,
-    `*Invoice Total:* Rs ${invoice.subtotal.toLocaleString()}`,
-    `*Paid:* Rs ${invoice.paidAmount.toLocaleString()}`,
+    `*Grand Total:* Rs ${invoice.subtotal.toLocaleString()}`,
+    `\n_Madina Plaza, Shop # G-11, M.A. Jinnah Road, Near Saeed Manzil, Karachi_`,
+    `_S.M. Waleed: 0333-3018956 · M. Umair: 0334-3978359_`,
   ];
-
-  if (balanceDue > 0) {
-    parts.push(`*Bill Balance:* Rs ${balanceDue.toLocaleString()}`);
-  }
-  if (typeof options?.previousBalance === 'number' && options.previousBalance > 0) {
-    parts.push(`*Previous Ledger Due:* Rs ${options.previousBalance.toLocaleString()}`);
-  }
-  if (typeof options?.netBalanceDue === 'number' && options.netBalanceDue > 0) {
-    parts.push(`*Net Receivable Due:* Rs ${options.netBalanceDue.toLocaleString()}`);
-  }
-
-  parts.push(
-    `\n_Head Office: Plot #257, Sector 5, Korangi Industrial Area, Karachi_`,
-    `_Factory: Rasool Pur, Sheikhupura Rd, Faisalabad · +92 331 2448064_`
-  );
 
   return parts.join('\n');
 }
@@ -76,19 +60,20 @@ export function generateLedgerWhatsAppText(input: {
 }): string {
   const statusLine =
     input.advanceCredit > 0
-      ? `*Advance Credit:* Rs ${input.advanceCredit.toLocaleString()}`
-      : `*Net Balance Payable:* Rs ${input.netReceivable.toLocaleString()}`;
+      ? `*Advance Balance:* Rs ${input.advanceCredit.toLocaleString()}`
+      : `*Balance Due:* Rs ${input.netReceivable.toLocaleString()}`;
 
   return [
-    `*MAXIM THERMAL ENGINEERING*`,
-    `*ACCOUNT STATEMENT SUMMARY*`,
+    `*UMAIR AUTOS — KARACHI*`,
+    `*CUSTOMER ACCOUNT SUMMARY*`,
     `--------------------------------`,
     `*Party:* ${input.partyName} (${input.city})`,
     `*Total Billed:* Rs ${input.totalBilled.toLocaleString()}`,
-    `*Total Received:* Rs ${input.totalPaid.toLocaleString()}`,
+    `*Total Paid:* Rs ${input.totalPaid.toLocaleString()}`,
     statusLine,
     `--------------------------------`,
-    `_Please share remittance slip on +92 331 2448064 after transfer._`,
+    `_Madina Plaza, Shop # G-11, M.A. Jinnah Road, Karachi_`,
+    `_WhatsApp: 0333-3018956 / 0334-3978359_`,
   ].join('\n');
 }
 

@@ -69,8 +69,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   invoice,
   customerPhone,
   customerCity,
-  previousLedgerBalance = 0,
-  netLedgerDue = 0,
   onClose,
   onShowToast,
 }) => {
@@ -96,7 +94,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     try {
       const { exportReceiptElementToPdf } = await import('../utils/exportPdf');
       await exportReceiptElementToPdf(sheetRef.current, invoice.id);
-      onShowToast(`Saved Maxim-Thermal-${invoice.id}.pdf`);
+      onShowToast(`Saved Umair-Autos-${invoice.id}.pdf`);
     } catch {
       onShowToast('PDF export failed — try Print instead');
     } finally {
@@ -131,7 +129,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
   if (!invoice) return null;
 
-  const verifyUrl = `https://maximerp.vercel.app/invoices?bill=${encodeURIComponent(invoice.id)}`;
+  const verifyUrl = `https://umairautoserp.vercel.app/invoices?bill=${encodeURIComponent(invoice.id)}`;
 
   const getSerialOffset = (pageIndex: number) => {
     if (pageIndex === 0) return 0;
@@ -146,18 +144,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     const mode = await saveInvoiceBackupBundle(invoice);
     onShowToast(
       mode === 'folder'
-        ? `Saved ${invoice.id} JSON + SQL into linked backup folder`
-        : `Downloaded ${invoice.id} SQL & JSON recovery backup`
+        ? `Saved ${invoice.id} backup into linked folder`
+        : `Downloaded ${invoice.id} backup files`
     );
   };
 
-  const whatsappUrl = buildWhatsAppUrl(
-    generateInvoiceWhatsAppText(invoice, {
-      previousBalance: previousLedgerBalance,
-      netBalanceDue: netLedgerDue,
-    }),
-    customerPhone
-  );
+  const whatsappUrl = buildWhatsAppUrl(generateInvoiceWhatsAppText(invoice), customerPhone);
 
   return (
     <div
@@ -258,24 +250,24 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           {layoutMode === 'thermal' ? (
             <div
               ref={sheetRef}
-              id="maxim-receipt-sheet"
+              id="umair-receipt-sheet"
               className="mx-auto w-[302px] bg-white text-[#111827] p-4 border border-[#d1d5db] font-mono text-[11px] space-y-2.5"
             >
               <div className="text-center border-b border-dashed border-[#6b7280] pb-2">
                 <img
-                  src="/brand/maxim-logo-cutout.png"
-                  alt="Maxim Thermal Engineering"
+                  src="/brand/umair-autos-logo.png"
+                  alt="Umair Autos"
                   width={150}
-                  height={35}
+                  height={33}
                   className="h-8 w-auto mx-auto object-contain mb-1"
                 />
-                <div className="font-bold text-[12px] text-[#0f2a4d]">
-                  MAXIM THERMAL ENGINEERING
+                <div className="font-bold text-[12px] text-[#181b20]">
+                  UMAIR AUTOS &middot; KARACHI
                 </div>
                 <div className="text-[9.5px] text-[#4b5563]">
-                  Korangi Industrial Area Karachi · Faisalabad
+                  Madina Plaza, Shop # G-11, M.A. Jinnah Rd
                 </div>
-                <div className="text-[9.5px] text-[#4b5563]">+92 331 2448064</div>
+                <div className="text-[9.5px] text-[#4b5563]">0333-3018956 &middot; 0334-3978359</div>
               </div>
 
               <div className="space-y-0.5 text-[10.5px] border-b border-dashed border-[#6b7280] pb-2">
@@ -329,12 +321,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               <div className="flex flex-col items-center pt-2 border-t border-dashed border-[#6b7280]">
                 <QRCodeSVG value={verifyUrl} size={62} level="M" />
                 <div className="text-[9px] text-[#6b7280] mt-1 text-center">
-                  Plot #257 Sec-5 Korangi Karachi · Faisalabad · Lahore
+                  Madina Plaza, Shop # G-11, M.A. Jinnah Rd, Near Saeed Manzil, Karachi
                 </div>
               </div>
             </div>
           ) : (
-            <div ref={sheetRef} id="maxim-receipt-sheet" className="space-y-4">
+            <div ref={sheetRef} id="umair-receipt-sheet" className="space-y-4">
               {chunks.map((chunk, pageIndex) => {
                 const isLastPage = pageIndex === chunks.length - 1;
                 const totalPages = chunks.length;
@@ -343,12 +335,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 return (
                   <div
                     key={pageIndex}
-                    className="receipt-page relative bg-white text-[#212121] p-5 sm:p-7 border border-[#d4d4d8] shadow-sm flex flex-col overflow-hidden"
+                    className="receipt-page relative bg-white text-[#181b20] p-5 sm:p-7 border border-[#d4d4d8] shadow-sm flex flex-col overflow-hidden"
                   >
                     {/* Subtle Centered Watermark */}
-                    <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none select-none z-0">
+                    <div className="absolute inset-0 flex items-center justify-center opacity-[0.035] pointer-events-none select-none z-0">
                       <img
-                        src="/brand/maxim-logo-cutout.png"
+                        src="/brand/umair-autos-logo.png"
                         alt=""
                         aria-hidden="true"
                         className="w-80 object-contain -rotate-12 grayscale"
@@ -356,8 +348,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     </div>
 
                     <div className="relative z-10 flex-1 flex flex-col">
-                      {/* 3-Column Top Bar (DMS Receipt Precision Format) */}
-                      <div className="grid grid-cols-3 items-center gap-2 pb-2.5 border-b-2 border-[#0f2a4d]">
+                      {/* 3-Column Top Bar */}
+                      <div className="grid grid-cols-3 items-center gap-2 pb-2.5 border-b-2 border-[#181b20]">
                         <div className="flex flex-col items-start">
                           <InvoiceBarcodeSvg code={invoice.id} />
                           <span className="text-[10px] font-mono font-bold tracking-widest text-[#3b4250] mt-0.5">
@@ -367,16 +359,16 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
                         <div className="flex justify-center">
                           <img
-                            src="/brand/maxim-logo-cutout.png"
-                            alt="Maxim Thermal Engineering"
-                            width={185}
+                            src="/brand/umair-autos-logo.png"
+                            alt="Umair Autos — Wholesale Radiator Dealer"
+                            width={195}
                             height={42}
                             className="h-10 sm:h-11 w-auto object-contain"
                           />
                         </div>
 
                         <div className="flex flex-col items-end">
-                          <span className="text-[7px] font-bold tracking-[0.18em] text-[#0f2a4d] uppercase mb-0.5">
+                          <span className="text-[7px] font-bold tracking-[0.18em] text-[#181b20] uppercase mb-0.5">
                             Scan to Verify
                           </span>
                           <QRCodeSVG value={verifyUrl} size={46} level="M" />
@@ -384,43 +376,45 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                       </div>
 
                       {/* Invoice Title Band */}
-                      <div className="text-center py-2 border-b-2 border-[#c62828]">
-                        <div className="text-[11px] font-bold text-[#0f2a4d] flex items-center justify-center gap-3">
+                      <div className="text-center py-2 border-b-2 border-[#b8892d]">
+                        <div className="text-[10.5px] font-bold text-[#181b20] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
                           <span className="inline-flex items-center gap-1">
-                            <ReceiptIcon size={12} weight="bold" className="text-[#c62828]" />
-                            SALES INVOICE / CHALLAN
+                            <ReceiptIcon size={12} weight="bold" className="text-[#9a6d16]" />
+                            SALES INVOICE / BILL
                           </span>
                           <span>&bull;</span>
-                          <span>Hotline / WhatsApp: +92 331 2448064</span>
+                          <span>S.M. Waleed: 0333-3018956 / 0316-2586848</span>
+                          <span>&bull;</span>
+                          <span>M. Umair: 0334-3978359</span>
                         </div>
                       </div>
 
                       {/* 2-Column Bordered Details Grid (Internal Godam & Khata excluded) */}
-                      <div className="border-b-2 border-[#0f2a4d] py-2 mb-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
+                      <div className="border-b-2 border-[#181b20] py-2 mb-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">CUSTOMER:</span>
+                          <span className="font-bold text-[#181b20] uppercase">CUSTOMER:</span>
                           <span className="font-semibold text-[#212121]">{invoice.customerName}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">CITY / TYPE:</span>
+                          <span className="font-bold text-[#181b20] uppercase">AREA / TYPE:</span>
                           <span className="text-[#3b4250]">
-                            {customerCity || (invoice.isWalking ? 'Counter Cash' : 'Dealer Party')}
+                            {customerCity || (invoice.isWalking ? 'Shop Counter Cash' : 'Karachi Dealer')}
                           </span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE #:</span>
+                          <span className="font-bold text-[#181b20] uppercase">BILL #:</span>
                           <span className="font-mono font-bold text-[#212121]">{invoice.id}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">INVOICE DATE:</span>
+                          <span className="font-bold text-[#181b20] uppercase">BILL DATE:</span>
                           <span className="tabular-nums text-[#3b4250]">{invoice.date}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">PAYMENT MODE:</span>
-                          <span className="font-semibold text-[#0f2a4d]">{invoice.paymentMethod}</span>
+                          <span className="font-bold text-[#181b20] uppercase">PAYMENT MODE:</span>
+                          <span className="font-semibold text-[#181b20]">{invoice.paymentMethod}</span>
                         </div>
                         <div className="flex gap-2">
-                          <span className="font-bold text-[#0f2a4d] uppercase">TOTAL ITEMS:</span>
+                          <span className="font-bold text-[#181b20] uppercase">TOTAL ITEMS:</span>
                           <span className="font-semibold text-[#212121] tabular-nums">
                             {invoice.lines.reduce((s, l) => s + l.qty, 0)} pcs
                           </span>
@@ -431,20 +425,20 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                       <div className="overflow-x-auto flex-1">
                         <table className="w-full text-left border-collapse text-[11px]">
                           <thead>
-                            <tr className="bg-[#f3f5f8] border-y-2 border-[#0f2a4d] text-[#0f2a4d] font-bold">
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-9">
+                            <tr className="bg-[#faf4e6] border-y-2 border-[#181b20] text-[#181b20] font-bold">
+                              <th className="py-1.5 px-1.5 border-x border-[#d4c49e] text-center w-9">
                                 S.No
                               </th>
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc]">
+                              <th className="py-1.5 px-1.5 border-x border-[#d4c49e]">
                                 Product Name &amp; Size
                               </th>
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-center w-24">
+                              <th className="py-1.5 px-1.5 border-x border-[#d4c49e] text-center w-24">
                                 Qty / Wt
                               </th>
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-22">
+                              <th className="py-1.5 px-1.5 border-x border-[#d4c49e] text-right w-22">
                                 Rate
                               </th>
-                              <th className="py-1.5 px-1.5 border-x border-[#c9d1dc] text-right w-26">
+                              <th className="py-1.5 px-1.5 border-x border-[#d4c49e] text-right w-26">
                                 Amount
                               </th>
                             </tr>
@@ -520,7 +514,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         </div>
 
                         <div className="pt-2 border-t border-[#e5e7eb] text-center text-[9.5px] font-semibold text-[#616161]">
-                          Head Office: Plot #257, Sector 5, Korangi Industrial Area, Karachi · Factory: Rasool Pur, Sheikhupura Rd, Faisalabad · Workshop: Shera Kot, Lahore
+                          Madina Plaza, Shop # G-11, M.A. Jinnah Road, Near Saeed Manzil, Karachi &middot; Email: sheikh_umair1993@hotmail.com
                         </div>
                       </div>
                     </div>

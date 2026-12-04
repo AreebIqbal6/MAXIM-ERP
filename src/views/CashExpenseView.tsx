@@ -22,7 +22,7 @@ export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> =
     [openingCash, openingBank, ledgerEntries, expenses]
   );
 
-  const [shiftOperator, setShiftOperator] = useState('Mubeen Khan (Korangi Counter)');
+  const [shiftOperator, setShiftOperator] = useState('S.M. Waleed (Madina Plaza Counter)');
   const [countedCash, setCountedCash] = useState(() => String(drawer.cashInDrawer));
   const [shiftNote, setShiftNote] = useState('');
   const [activeZReport, setActiveZReport] = useState<ShiftClosing | null>(null);

@@ -334,7 +334,7 @@ export const InvoiceView: React.FC<{
       expenses,
       openingPayable,
     });
-    onShowToast('Exported Maxim Invoices & ERP Workbook (.xlsx)');
+    onShowToast('Exported Umair Autos Bills & Stock Workbook (.xlsx)');
   };
 
   const handleQuickSettle = (e: React.FormEvent) => {
@@ -373,10 +373,10 @@ export const InvoiceView: React.FC<{
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="maxim-bar text-[26px] sm:text-[30px] font-bold tracking-[-0.025em] text-[var(--text-primary)] leading-tight">
-            Invoices
+            Bills &amp; Invoices
           </h1>
           <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
-            Invoice desk, dual-unit billing (pc/kg), multi-godam fallback &amp; khata receivables
+            Fast counter billing (per piece or per kg), Karachi G1–G5 stock checks &amp; customer credit
           </p>
         </div>
 
@@ -490,7 +490,7 @@ export const InvoiceView: React.FC<{
             <div className="text-[20px] font-bold text-[var(--text-primary)] mt-0.5">
               {aging.avgDaysToPay} days
             </div>
-            <div className="text-[11px] text-[var(--accent-emerald)]">Factory average turnaround</div>
+            <div className="text-[11px] text-[var(--accent-emerald)]">Karachi shop average turnaround</div>
           </div>
         </div>
       </section>
@@ -620,8 +620,8 @@ export const InvoiceView: React.FC<{
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <img
-                      src="/brand/maxim-mark-192.png"
-                      alt="Maxim Thermal"
+                      src="/brand/umair-autos-mark-192.png"
+                      alt="Umair Autos"
                       width={36}
                       height={36}
                       className="w-9 h-9 rounded-xl object-contain bg-[var(--bg-surface-subtle)] p-1 border border-[var(--border-subtle)]"
@@ -901,7 +901,7 @@ export const InvoiceView: React.FC<{
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 text-[14px] font-semibold text-[var(--text-primary)]">
                 <Receipt size={16} />
-                <span>Create Invoice (Strict Godam Validation &amp; Dual-Unit)</span>
+                <span>Create New Bill (Karachi Stock Check &amp; Per-Pc / Per-Kg)</span>
               </div>
               <button
                 type="button"
@@ -1299,11 +1299,11 @@ export const InvoiceView: React.FC<{
 
           <aside className="lg:col-span-4 cadra-card p-5 space-y-3">
             <h3 className="maxim-bar text-[14px] font-bold text-[var(--text-primary)]">
-              Multi-Godam Fulfillment Preview
+              Karachi Godam Stock Summary
             </h3>
             <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
-              Invoices automatically snapshot Weighted Average Cost at dispatch time and split
-              quantities sequentially from the primary Godam across G1–G5 if a single yard lacks units.
+              Every bill locks live Weighted Average Cost automatically and checks your selected
+              Karachi store (G1–G5), offering 1-click switch or split if stock is in another godam.
             </p>
             <div className="space-y-2 text-[12px] pt-2 border-t border-[var(--border-subtle)]">
               <div className="flex justify-between">
@@ -1361,7 +1361,7 @@ export const InvoiceView: React.FC<{
                       {bal.netReceivable > 0 && (
                         <a
                           href={buildWhatsAppUrl(
-                            `Maxim Thermal Engineering Khata Update (${c.name}): Open receivable balance is Rs ${bal.netReceivable.toLocaleString()}. Kindly arrange clearing.`,
+                            `Umair Autos (Karachi) Account Update (${c.name}): Open balance due is Rs ${bal.netReceivable.toLocaleString()}. Kindly arrange payment. — S.M. Waleed: 0333-3018956`,
                             c.phone
                           )}
                           target="_blank"

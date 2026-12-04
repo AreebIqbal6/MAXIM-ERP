@@ -1189,8 +1189,8 @@ export const useErpStore = create<ErpState>()(
       },
     }),
     {
-      name: 'cadra_radiator_erp_v1',
-      version: 2,
+      name: 'umair_autos_karachi_erp_v3',
+      version: 3,
       storage: createJSONStorage(() => zustandIdbStorage),
     }
   )
