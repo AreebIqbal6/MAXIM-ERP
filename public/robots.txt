@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
-Sitemap: https://radiator-factory-erp.vercel.app/sitemap.xml
+Sitemap: https://umairautoserp.vercel.app/sitemap.xml

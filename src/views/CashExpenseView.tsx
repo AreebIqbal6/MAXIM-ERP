@@ -4,6 +4,7 @@ import { ExpenseRecord, ShiftClosing } from '../schemas/erpSchemas';
 import { useErpStore } from '../store/useErpStore';
 import { computeCashDrawerSummary } from '../engine/ledger';
 import { ZReportModal } from '../components/ZReportModal';
+import { getKarachiTodayIso } from '../utils/date';
 
 export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   onShowToast,
@@ -15,14 +16,14 @@ export const CashExpenseView: React.FC<{ onShowToast: (msg: string) => void }> =
   const [category, setCategory] = useState<ExpenseRecord['category']>('Factory Labor');
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'Cash' | 'Bank'>('Cash');
-  const [date, setDate] = useState('2026-11-30');
+  const [date, setDate] = useState(() => getKarachiTodayIso());
 
   const drawer = useMemo(
     () => computeCashDrawerSummary(openingCash, openingBank, ledgerEntries, expenses),
     [openingCash, openingBank, ledgerEntries, expenses]
   );
 
-  const [shiftOperator, setShiftOperator] = useState('S.M. Waleed (Madina Plaza Counter)');
+  const [shiftOperator, setShiftOperator] = useState('S.M. Waleed (Plaza)');
   const [countedCash, setCountedCash] = useState(() => String(drawer.cashInDrawer));
   const [shiftNote, setShiftNote] = useState('');
   const [activeZReport, setActiveZReport] = useState<ShiftClosing | null>(null);

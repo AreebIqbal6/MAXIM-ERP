@@ -44,6 +44,8 @@ function createAuthInstance() {
     },
     trustedOrigins: [
       'http://localhost:5173',
+      'http://localhost:4173',
+      'https://umairautoserp.vercel.app',
       'https://maximerp.vercel.app',
       'https://radiatorfactoryerp.vercel.app',
     ],

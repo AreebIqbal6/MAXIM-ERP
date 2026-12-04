@@ -10,6 +10,8 @@ import type {
 import { getTotalStock } from '../engine/inventory';
 import { computeCustomerBalance } from '../engine/ledger';
 import { computeMonthlySummary } from '../engine/analytics';
+import { getKarachiTodayIso } from './date';
+import { sanitizeSpreadsheetCell, triggerBlobDownload } from './exportSafe';
 
 /**
  * Generates and downloads a formatted multi-sheet Excel (.xlsx) ERP report.
@@ -73,15 +75,15 @@ export async function exportErpWorkbookExcel(input: {
     { header: 'G5', key: 'g5', width: 8 },
     { header: 'Total Stock', key: 'total', width: 12 },
   ];
-  wsStock.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  wsStock.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC62828' } };
+  wsStock.getRow(1).font = { bold: true, color: { argb: 'FF181B20' } };
+  wsStock.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBD080' } };
   input.products.forEach((p) =>
     wsStock.addRow({
-      sku: p.sku,
-      brand: p.brand,
-      name: p.name,
-      category: p.category,
-      unitMode: p.unitMode,
+      sku: sanitizeSpreadsheetCell(p.sku),
+      brand: sanitizeSpreadsheetCell(p.brand),
+      name: sanitizeSpreadsheetCell(p.name),
+      category: sanitizeSpreadsheetCell(p.category),
+      unitMode: sanitizeSpreadsheetCell(p.unitMode),
       avgCost: p.avgCost,
       sellPrice: p.sellPrice,
       g1: p.stockByGodam.G1,
@@ -105,13 +107,13 @@ export async function exportErpWorkbookExcel(input: {
     { header: 'Profit', key: 'profit', width: 16 },
   ];
   wsInv.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  wsInv.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+  wsInv.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF181B20' } };
   input.invoices.forEach((inv) =>
     wsInv.addRow({
-      id: inv.id,
-      date: inv.date,
-      customer: inv.customerName,
-      method: inv.paymentMethod,
+      id: sanitizeSpreadsheetCell(inv.id),
+      date: sanitizeSpreadsheetCell(inv.date),
+      customer: sanitizeSpreadsheetCell(inv.customerName),
+      method: sanitizeSpreadsheetCell(inv.paymentMethod),
       subtotal: inv.subtotal,
       paid: inv.paidAmount,
       profit: inv.totalProfit,
@@ -129,13 +131,13 @@ export async function exportErpWorkbookExcel(input: {
     { header: 'Net Balance', key: 'balance', width: 16 },
   ];
   wsLedgers.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  wsLedgers.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4D' } };
+  wsLedgers.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF181B20' } };
   input.customers.forEach((c) => {
     const bal = computeCustomerBalance(c, input.ledgerEntries);
     wsLedgers.addRow({
       type: c.isWalking ? 'Walking' : 'Receivable',
-      name: c.name,
-      city: c.city,
+      name: sanitizeSpreadsheetCell(c.name),
+      city: sanitizeSpreadsheetCell(c.city),
       billed: bal.totalBilled,
       paid: bal.totalPaid,
       balance: bal.netReceivable,
@@ -144,8 +146,8 @@ export async function exportErpWorkbookExcel(input: {
   input.suppliers.forEach((s) => {
     wsLedgers.addRow({
       type: 'Payable',
-      name: s.vendorName,
-      city: s.city,
+      name: sanitizeSpreadsheetCell(s.vendorName),
+      city: sanitizeSpreadsheetCell(s.city),
       billed: s.totalBilled,
       paid: s.totalPaid,
       balance: Math.max(0, s.totalBilled - s.totalPaid),
@@ -156,12 +158,7 @@ export async function exportErpWorkbookExcel(input: {
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Umair-Autos-Karachi-ERP-${new Date().toISOString().slice(0, 10)}.xlsx`;
-  a.click();
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, `Umair-Autos-Karachi-ERP-${getKarachiTodayIso()}.xlsx`);
 }
 
 /**
@@ -188,8 +185,8 @@ export async function buildSingleInvoiceExcelBytes(invoice: Invoice): Promise<Ui
   title.font = { bold: true, size: 13, color: { argb: 'FF181B20' } };
   title.alignment = { horizontal: 'center' };
 
-  ws.addRow(['Bill #:', invoice.id, 'Date:', invoice.date, 'Mode:', invoice.paymentMethod]);
-  ws.addRow(['Customer:', invoice.customerName, invoice.dueDate ? 'Due Date:' : '', invoice.dueDate ?? '', '', '']);
+  ws.addRow(['Bill #:', sanitizeSpreadsheetCell(invoice.id), 'Date:', invoice.date, 'Mode:', invoice.paymentMethod]);
+  ws.addRow(['Customer:', sanitizeSpreadsheetCell(invoice.customerName), invoice.dueDate ? 'Due Date:' : '', invoice.dueDate ?? '', '', '']);
   ws.addRow([]);
 
   const hdr = ws.addRow(['S.No', 'Product & Brand', 'Size', 'Qty / Weight', 'Rate (Rs)', 'Amount (Rs)']);
@@ -199,8 +196,8 @@ export async function buildSingleInvoiceExcelBytes(invoice: Invoice): Promise<Ui
   invoice.lines.forEach((line, idx) => {
     ws.addRow([
       idx + 1,
-      `${line.brand} · ${line.productName}`,
-      line.size,
+      sanitizeSpreadsheetCell(`${line.brand} · ${line.productName}`),
+      sanitizeSpreadsheetCell(line.size),
       line.unitMode === 'kg' ? `${line.qty} pc (${line.weightKg} kg)` : `${line.qty} pc`,
       line.sellRate,
       line.lineTotal,

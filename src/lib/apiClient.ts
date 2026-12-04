@@ -43,7 +43,13 @@ export async function fetchApiHealth(): Promise<ApiHealthStatus> {
 }
 
 export async function postErpMutation(
-  endpoint: '/api/erp/invoices' | '/api/erp/intake' | '/api/erp/transfer' | '/api/erp/payments' | '/api/erp/expenses',
+  endpoint:
+    | '/api/erp/invoices'
+    | '/api/erp/intake'
+    | '/api/erp/transfer'
+    | '/api/erp/payments'
+    | '/api/erp/expenses'
+    | '/api/erp/shifts',
   payload: Record<string, unknown>,
   idempotencyKey?: string
 ): Promise<{ ok: boolean; status: number }> {

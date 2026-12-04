@@ -1,4 +1,7 @@
 import { idbGet, idbSet } from './idbStorage';
+import { FullErpBackupSchema } from '../schemas/erpSchemas';
+import { getKarachiTodayIso } from './date';
+import { triggerBlobDownload } from './exportSafe';
 import type {
   Customer,
   ExpenseRecord,
@@ -313,12 +316,7 @@ export async function saveInvoiceBackupBundle(
     [`${sqlContent}\n\n/* JSON RECOVERY PAYLOAD\n${JSON.stringify(invoice, null, 2)}\n*/`],
     { type: 'text/sql;charset=utf-8' }
   );
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Umair-Autos-${invoice.id}-backup.sql`;
-  a.click();
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, `Umair-Autos-${invoice.id}-backup.sql`);
   return 'download';
 }
 
@@ -347,43 +345,32 @@ export function downloadFullErpJsonBackup(state: FullErpBackupPayload): void {
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json;charset=utf-8',
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Umair-Autos-Full-Backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, `Umair-Autos-Full-Backup-${getKarachiTodayIso()}.json`);
 }
 
 export function parseFullErpJsonBackup(
   rawJson: string
 ): { ok: true; data: FullErpBackupPayload } | { ok: false; error: string } {
   try {
-    const parsed = JSON.parse(rawJson) as Partial<FullErpBackupPayload>;
-    if (
-      !parsed ||
-      !Array.isArray(parsed.products) ||
-      !Array.isArray(parsed.customers) ||
-      !Array.isArray(parsed.invoices) ||
-      !Array.isArray(parsed.ledgerEntries)
-    ) {
-      return { ok: false, error: 'Invalid backup file: missing core ERP arrays.' };
+    // Strip prototype-pollution keys during JSON parsing
+    const parsed = JSON.parse(rawJson, (key, value) => {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return undefined;
+      }
+      return value;
+    }) as unknown;
+
+    const validated = FullErpBackupSchema.safeParse(parsed);
+    if (!validated.success) {
+      return {
+        ok: false,
+        error: `Invalid backup file: ${validated.error.issues[0]?.message ?? 'corrupted structure.'}`,
+      };
     }
+
     return {
       ok: true,
-      data: {
-        products: parsed.products,
-        customers: parsed.customers,
-        suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : [],
-        invoices: parsed.invoices,
-        ledgerEntries: parsed.ledgerEntries,
-        expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
-        shifts: Array.isArray(parsed.shifts) ? parsed.shifts : [],
-        openingCash: typeof parsed.openingCash === 'number' ? parsed.openingCash : undefined,
-        openingBank: typeof parsed.openingBank === 'number' ? parsed.openingBank : undefined,
-        openingPayable: typeof parsed.openingPayable === 'number' ? parsed.openingPayable : undefined,
-        startDate: typeof parsed.startDate === 'string' ? parsed.startDate : undefined,
-      },
+      data: validated.data,
     };
   } catch {
     return { ok: false, error: 'Backup file is not valid JSON.' };

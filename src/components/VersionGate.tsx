@@ -7,7 +7,7 @@ import {
 } from '../utils/versionEnforcer';
 
 /**
- * Monitors deployed /version.json and Supabase settings on app start & mobile wake.
+ * Monitors deployed /version.json on app start and mobile wake.
  * Offers cache-busting reload whenever a newer release is published.
  */
 export const VersionGate: React.FC = () => {

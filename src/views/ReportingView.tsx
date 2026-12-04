@@ -17,6 +17,8 @@ import { YEARLY_REVENUE_SERIES } from '../data/seedData';
 import { MarginGauge, RevenueCostSpline } from '../components/Charts';
 import { DispatchActivityHeatmap } from '../components/ActivityDotMatrix';
 import { SlidingTabs } from '../components/SlidingTabs';
+import { addDaysToIso, getKarachiTodayIso } from '../utils/date';
+import { escapeCsvField, triggerBlobDownload } from '../utils/exportSafe';
 
 export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = ({
   onShowToast,
@@ -31,10 +33,11 @@ export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = (
     openingPayable,
     operatorRole,
   } = useErpStore();
+  const todayIso = useMemo(() => getKarachiTodayIso(), []);
   const [subTab, setSubTab] = useState<'overview' | 'forecast' | 'customers'>('overview');
   const [rangeMode, setRangeMode] = useState<'monthly' | 'daily' | 'custom'>('monthly');
-  const [startDate, setStartDate] = useState('2026-11-01');
-  const [endDate, setEndDate] = useState('2026-11-30');
+  const [startDate, setStartDate] = useState(() => addDaysToIso(todayIso, -30));
+  const [endDate, setEndDate] = useState(() => todayIso);
   const [exportingExcel, setExportingExcel] = useState(false);
 
   const vendorPayable = useMemo(
@@ -63,37 +66,33 @@ export const ReportingView: React.FC<{ onShowToast: (msg: string) => void }> = (
   const forecastRows = useMemo(() => {
     if (rangeMode === 'daily') {
       return computeProductForecasting(invoices, products, {
-        startDate: '2026-11-30',
-        endDate: '2026-11-30',
+        startDate: todayIso,
+        endDate: todayIso,
       });
     }
     if (rangeMode === 'custom') {
       return computeProductForecasting(invoices, products, { startDate, endDate });
     }
     return computeProductForecasting(invoices, products, {});
-  }, [invoices, products, rangeMode, startDate, endDate]);
+  }, [invoices, products, rangeMode, startDate, endDate, todayIso]);
 
   const grossMarginPct =
     summary.revenue > 0 ? (summary.grossProfit / summary.revenue) * 100 : 0;
 
   const exportCsv = () => {
-    const csv = [
-      'Metric,Value',
-      `Monthly Sales,${summary.revenue}`,
-      `Gross Profit,${summary.grossProfit}`,
-      `Expenses,${summary.expenses}`,
-      `Net Profit,${summary.netProfit}`,
-      `Stock Evaluation,${summary.stockEvaluation}`,
-      `Total Receivables,${summary.totalReceivables}`,
-      `Total Payables,${summary.totalPayables}`,
-    ].join('\n');
+    const rows: [string, unknown][] = [
+      ['Metric', 'Value'],
+      ['Monthly Sales', summary.revenue],
+      ['Gross Profit', summary.grossProfit],
+      ['Expenses', summary.expenses],
+      ['Net Profit', summary.netProfit],
+      ['Stock Evaluation', summary.stockEvaluation],
+      ['Total Receivables', summary.totalReceivables],
+      ['Total Payables', summary.totalPayables],
+    ];
+    const csv = rows.map(([k, v]) => `${escapeCsvField(k)},${escapeCsvField(v)}`).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'umair-autos-karachi-monthly-summary.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerBlobDownload(blob, 'umair-autos-karachi-monthly-summary.csv');
     onShowToast('Exported umair-autos-karachi-monthly-summary.csv');
   };
 

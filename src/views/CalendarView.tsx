@@ -17,6 +17,7 @@ import { SlidingTabs } from '../components/SlidingTabs';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
 import { isEditableTarget } from '../utils/keyboard';
 import { MainNavId } from '../components/TopNav';
+import { addDaysToIso, getKarachiTodayIso } from '../utils/date';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -85,14 +86,15 @@ export const CalendarView: React.FC<{
     addScheduleEvent,
   } = useErpStore();
 
+  const todayIso = useMemo(() => getKarachiTodayIso(), []);
   const [viewMode, setViewMode] = useState<'month' | 'agenda'>('month');
   const [catFilter, setCatFilter] = useState<'all' | ScheduleCategory>('all');
-  const [cursorYear, setCursorYear] = useState(2026);
-  const [cursorMonth0, setCursorMonth0] = useState(11); // December 2026
-  const [selectedIso, setSelectedIso] = useState('2026-12-01');
+  const [cursorYear, setCursorYear] = useState(() => Number(todayIso.slice(0, 4)));
+  const [cursorMonth0, setCursorMonth0] = useState(() => Number(todayIso.slice(5, 7)) - 1);
+  const [selectedIso, setSelectedIso] = useState(() => todayIso);
   const [showAddModal, setShowAddModal] = useState(false);
 
-  const [evtDate, setEvtDate] = useState('2026-12-05');
+  const [evtDate, setEvtDate] = useState(() => addDaysToIso(todayIso, 4));
   const [evtTitle, setEvtTitle] = useState('');
   const [evtCategory, setEvtCategory] = useState<ScheduleCategory>('invoice_due');
   const [evtParty, setEvtParty] = useState('Plaza Auto Cooling');
@@ -315,9 +317,9 @@ export const CalendarView: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
-                    setCursorYear(2026);
-                    setCursorMonth0(11);
-                    setSelectedIso('2026-12-01');
+                    setCursorYear(Number(todayIso.slice(0, 4)));
+                    setCursorMonth0(Number(todayIso.slice(5, 7)) - 1);
+                    setSelectedIso(todayIso);
                   }}
                   className="px-3 py-1 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[11.5px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
@@ -352,7 +354,7 @@ export const CalendarView: React.FC<{
               {cells.map((cell) => {
                 const dayEvents = eventsByDate.get(cell.iso) ?? [];
                 const isSelected = cell.iso === selectedIso;
-                const isToday = cell.iso === '2026-12-01';
+                const isToday = cell.iso === todayIso;
                 return (
                   <button
                     key={cell.iso}

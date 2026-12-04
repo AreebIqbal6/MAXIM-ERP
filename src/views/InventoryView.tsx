@@ -22,6 +22,7 @@ import { GodamsView } from './GodamsView';
 import { GodamFiveDotStrip } from '../components/ActivityDotMatrix';
 import { DataTable, ErpColumnDef } from '../components/DataTable';
 import { SlidingTabs } from '../components/SlidingTabs';
+import { getKarachiTodayIso } from '../utils/date';
 import { isEditableTarget } from '../utils/keyboard';
 
 interface InventoryViewProps {
@@ -82,7 +83,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [intakeGodam, setIntakeGodam] = useState<GodamId>('G1');
   const [intakeQty, setIntakeQty] = useState('10');
   const [intakeCost, setIntakeCost] = useState('52000');
-  const [intakeDate, setIntakeDate] = useState('2026-11-30');
+  const [intakeDate, setIntakeDate] = useState(() => getKarachiTodayIso());
 
   const valuation = useMemo(() => getStockValuation(products), [products]);
   const lowStockItems = useMemo(

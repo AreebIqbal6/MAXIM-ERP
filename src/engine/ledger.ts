@@ -51,6 +51,8 @@ export function computeDailyReceivables(
 
   for (const e of entries) {
     if (e.date !== date) continue;
+    // Supplier payouts are money flowing OUT, never customer receivables/collections
+    if (e.partyType === 'Supplier') continue;
     if (e.entryType === 'Bill') {
       billedToday += e.debit;
     }
@@ -79,6 +81,8 @@ export interface CashDrawerSummary {
   bankInflows: number;
   cashExpenses: number;
   bankExpenses: number;
+  supplierCashOutflows: number;
+  supplierBankOutflows: number;
   totalExpenses: number;
 }
 
@@ -90,8 +94,19 @@ export function computeCashDrawerSummary(
 ): CashDrawerSummary {
   let cashInflows = 0;
   let bankInflows = 0;
+  let supplierCashOutflows = 0;
+  let supplierBankOutflows = 0;
 
   for (const e of entries) {
+    if (e.partyType === 'Supplier') {
+      // Support both proper debit payouts and legacy payable-credit payout backups safely
+      const outflow = e.debit > 0 ? e.debit : e.entryType === 'Payable' && e.credit > 0 ? e.credit : 0;
+      if (outflow > 0) {
+        if (e.method === 'Cash') supplierCashOutflows += outflow;
+        if (e.method === 'Bank') supplierBankOutflows += outflow;
+      }
+      continue;
+    }
     if (e.credit <= 0) continue;
     if (e.method === 'Cash') cashInflows += e.credit;
     if (e.method === 'Bank') bankInflows += e.credit;
@@ -104,8 +119,8 @@ export function computeCashDrawerSummary(
     if (ex.method === 'Bank') bankExpenses += ex.amount;
   }
 
-  const cashInDrawer = openingCash + cashInflows - cashExpenses;
-  const bankBalance = openingBank + bankInflows - bankExpenses;
+  const cashInDrawer = openingCash + cashInflows - cashExpenses - supplierCashOutflows;
+  const bankBalance = openingBank + bankInflows - bankExpenses - supplierBankOutflows;
 
   return {
     cashInDrawer,
@@ -115,6 +130,8 @@ export function computeCashDrawerSummary(
     bankInflows,
     cashExpenses,
     bankExpenses,
+    supplierCashOutflows,
+    supplierBankOutflows,
     totalExpenses: cashExpenses + bankExpenses,
   };
 }

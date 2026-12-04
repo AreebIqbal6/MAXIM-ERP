@@ -7,6 +7,7 @@ import {
 } from '../schemas/erpSchemas';
 import { getStockValuation } from './inventory';
 import { computeCustomerBalance } from './ledger';
+import { getKarachiTodayIso } from '../utils/date';
 
 export interface CustomerProfitRow {
   customerId: string;
@@ -18,7 +19,7 @@ export interface CustomerProfitRow {
 }
 
 /**
- * Customer-wise profit analysis ("iss customer se monthly kitna kamaya").
+ * Customer-wise monthly profit analysis.
  */
 export function computeCustomerProfitAnalysis(
   invoices: Invoice[],
@@ -207,7 +208,7 @@ export function computeInvoiceAgingSummary(params: {
   ledgerEntries: LedgerEntry[];
   referenceDate?: string;
 }): InvoiceAgingSummary {
-  const { invoices, customers, ledgerEntries, referenceDate = '2026-12-01' } = params;
+  const { invoices, customers, ledgerEntries, referenceDate = getKarachiTodayIso() } = params;
 
   const creditPoolByCustomer = new Map<string, number>();
   for (const c of customers) {

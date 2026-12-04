@@ -1,4 +1,6 @@
-import { Hono } from 'hono';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { Hono, type Next } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -11,15 +13,18 @@ import {
   ledgerEntries,
   ownerAlerts,
   products,
+  shifts,
 } from '../db/schema';
 import {
   CreateInvoiceSchema,
   ExpenseEntrySchema,
   OpeningStockUpdateSchema,
   PaymentEntrySchema,
+  ShiftClosingSchema,
   StockIntakeSchema,
   TransferStockSchema,
 } from '../schemas/erpSchemas';
+import { getKarachiTodayIso } from '../utils/date';
 import {
   emitOwnerAlert,
   type RequestActorContext,
@@ -37,6 +42,47 @@ import {
 type AppVariables = {
   actor: RequestActorContext;
 };
+
+const RATE_BUCKETS = new Map<string, { count: number; resetAt: number }>();
+
+function rateLimit(maxRequests: number, windowMs: number) {
+  return async (c: Parameters<Next> extends never ? never : import('hono').Context, next: Next) => {
+    const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
+    const key = `${c.req.path.startsWith('/api/auth') ? 'auth' : 'erp'}:${forwarded || 'local'}`;
+    const now = Date.now();
+    const existing = RATE_BUCKETS.get(key);
+    if (!existing || existing.resetAt <= now) {
+      RATE_BUCKETS.set(key, { count: 1, resetAt: now + windowMs });
+      if (RATE_BUCKETS.size > 2000) {
+        for (const [k, v] of RATE_BUCKETS.entries()) {
+          if (v.resetAt <= now) RATE_BUCKETS.delete(k);
+        }
+      }
+      return next();
+    }
+    if (existing.count >= maxRequests) {
+      const retrySec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+      c.header('Retry-After', String(retrySec));
+      return c.json({ ok: false, error: 'Too many requests. Please slow down.' }, 429);
+    }
+    existing.count += 1;
+    return next();
+  };
+}
+
+function timingSafeBearerMatch(authHeader: string | undefined, secret: string | undefined): boolean {
+  if (!authHeader || !secret) return false;
+  const expected = `Bearer ${secret}`;
+  const a = Buffer.from(authHeader, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function sanitizeIdempotencyId(prefix: string, rawKey: string | undefined): string {
+  const cleaned = (rawKey ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  return cleaned ? `${prefix}-${cleaned}` : `${prefix}-${randomUUID()}`;
+}
 
 async function parseBody<T>(req: Request, schema: z.ZodType<T>) {
   try {
@@ -59,13 +105,24 @@ export function createErpApp() {
 
   app.use(
     '/*',
+    bodyLimit({
+      maxSize: 1024 * 1024,
+      onError: (c) => c.json({ ok: false, error: 'Request payload too large (1 MB max)' }, 413),
+    })
+  );
+
+  app.use(
+    '/*',
     cors({
       origin: (origin) => {
-        if (!origin) return '*';
+        if (!origin) return 'https://umairautoserp.vercel.app';
         const allowed = [
           'http://localhost:5173',
+          'http://localhost:4173',
+          'https://umairautoserp.vercel.app',
           'https://maximerp.vercel.app',
           'https://radiatorfactoryerp.vercel.app',
+          ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
         ];
         return allowed.includes(origin) ? origin : '';
       },
@@ -85,7 +142,8 @@ export function createErpApp() {
     });
   });
 
-  // Better Auth handler
+  // Better Auth handler (rate limited)
+  app.use('/auth/*', rateLimit(30, 60_000));
   app.all('/auth/*', async (c) => {
     const auth = getAuth();
     if (!auth) {
@@ -97,30 +155,32 @@ export function createErpApp() {
     return auth.handler(c.req.raw);
   });
 
-  // Cron trigger for overdue due-date scan (requires CRON_SECRET)
+  // Cron trigger for overdue due-date scan (timing-safe CRON_SECRET verification)
   app.post('/cron/overdue-scan', async (c) => {
     const secret = process.env.CRON_SECRET;
     const authHeader = c.req.header('authorization');
-    if (!secret || authHeader !== `Bearer ${secret}`) {
+    if (!timingSafeBearerMatch(authHeader, secret)) {
       return c.json({ ok: false, error: 'Unauthorized cron trigger' }, 401);
     }
     const db = getDb();
     if (!db) {
       return c.json({ ok: false, error: 'Database not configured' }, 503);
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getKarachiTodayIso();
     const scannedAlerts = await txScanOverdueInvoices(db, today);
     return c.json({ ok: true, date: today, alertsGenerated: scannedAlerts });
   });
 
-  // Protected ERP API namespace
+  // Protected ERP API namespace (rate limited + authenticated)
   const erp = new Hono<{ Variables: AppVariables }>();
+  erp.use('*', rateLimit(150, 60_000));
   erp.use('*', requireAuthenticatedOperator);
 
   erp.get('/bootstrap', async (c) => {
     const db = getDb();
     if (!db) return c.json({ ok: false, error: 'Database unavailable' }, 503);
-    const snapshot = await fetchBootstrapSnapshot(db);
+    const actor = c.get('actor');
+    const snapshot = await fetchBootstrapSnapshot(db, actor.role);
     return c.json({ ok: true, data: snapshot });
   });
 
@@ -192,7 +252,12 @@ export function createErpApp() {
     if (!customer) return c.json({ ok: false, error: 'Customer not found' }, 404);
 
     const actor = c.get('actor');
-    const entryId = `lg-${Date.now()}`;
+    const entryId = sanitizeIdempotencyId('lg', c.req.header('idempotency-key'));
+    const existing = await db.select().from(ledgerEntries).where(eq(ledgerEntries.id, entryId));
+    if (existing[0]) {
+      return c.json({ ok: true, id: entryId, deduplicated: true }, 200);
+    }
+
     await db.transaction(async (tx) => {
       await tx.insert(ledgerEntries).values({
         id: entryId,
@@ -217,6 +282,7 @@ export function createErpApp() {
         title: `Payment received · ${customer.name}`,
         detail: `Rs ${parsed.data.amount.toLocaleString()} (${parsed.data.method})`,
         refId: entryId,
+        idempotencyKey: `pay:${entryId}`,
       });
     });
 
@@ -230,7 +296,12 @@ export function createErpApp() {
     if (!db) return c.json({ ok: false, error: 'Database unavailable' }, 503);
 
     const actor = c.get('actor');
-    const expenseId = `ex-${Date.now()}`;
+    const expenseId = sanitizeIdempotencyId('ex', c.req.header('idempotency-key'));
+    const existing = await db.select().from(expenses).where(eq(expenses.id, expenseId));
+    if (existing[0]) {
+      return c.json({ ok: true, id: expenseId, deduplicated: true }, 200);
+    }
+
     await db.transaction(async (tx) => {
       await tx.insert(expenses).values({
         id: expenseId,
@@ -247,10 +318,53 @@ export function createErpApp() {
         title: `Expense entered · ${parsed.data.title}`,
         detail: `Rs ${parsed.data.amount.toLocaleString()} (${parsed.data.category})`,
         refId: expenseId,
+        idempotencyKey: `exp:${expenseId}`,
       });
     });
 
     return c.json({ ok: true, id: expenseId }, 201);
+  });
+
+  erp.post('/shifts', async (c) => {
+    const parsed = await parseBody(c.req.raw, ShiftClosingSchema);
+    if (!parsed.ok) return c.json({ ok: false, error: parsed.error }, 400);
+    const db = getDb();
+    if (!db) return c.json({ ok: false, error: 'Database unavailable' }, 503);
+
+    const actor = c.get('actor');
+    const shiftId = sanitizeIdempotencyId('shf', c.req.header('idempotency-key'));
+    const existing = await db.select().from(shifts).where(eq(shifts.id, shiftId));
+    if (existing[0]) {
+      return c.json({ ok: true, id: shiftId, deduplicated: true }, 200);
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.insert(shifts).values({
+        id: shiftId,
+        date: parsed.data.date,
+        operatorName: parsed.data.operatorName,
+        expectedCash: parsed.data.countedCash,
+        countedCash: parsed.data.countedCash,
+        variance: 0,
+        bankTotal: 0,
+        note: parsed.data.note || 'Synced counter shift closing',
+        deviceName: actor.deviceName,
+      });
+
+      await emitOwnerAlert(tx, {
+        category: 'device_activity',
+        severity: 'info',
+        deviceName: actor.deviceName,
+        actorRole: actor.role,
+        actorName: actor.userName,
+        title: `Shift closed · ${parsed.data.operatorName}`,
+        detail: `Counted Rs ${parsed.data.countedCash.toLocaleString()}`,
+        refId: shiftId,
+        idempotencyKey: `shf:${shiftId}`,
+      });
+    });
+
+    return c.json({ ok: true, id: shiftId }, 201);
   });
 
   erp.post('/opening-stock', requireRoles('owner', 'manager'), async (c) => {
@@ -300,10 +414,11 @@ export function createErpApp() {
     return c.json({ ok: true }, 200);
   });
 
-  erp.post('/alerts/:id/read', async (c) => {
+  erp.post('/alerts/:id/read', requireRoles('owner', 'manager'), async (c) => {
     const db = getDb();
     if (!db) return c.json({ ok: false, error: 'Database unavailable' }, 503);
-    const alertId = c.req.param('id');
+    const alertId = c.req.param('id') ?? '';
+    if (!alertId) return c.json({ ok: false, error: 'Missing alert ID' }, 400);
     await db.update(ownerAlerts).set({ read: true }).where(eq(ownerAlerts.id, alertId));
     return c.json({ ok: true });
   });
@@ -311,7 +426,7 @@ export function createErpApp() {
   erp.get('/backup/export', requireRoles('owner', 'manager'), async (c) => {
     const db = getDb();
     if (!db) return c.json({ ok: false, error: 'Database unavailable' }, 503);
-    const snapshot = await fetchBootstrapSnapshot(db);
+    const snapshot = await fetchBootstrapSnapshot(db, c.get('actor').role);
     return c.json({
       schemaVersion: 2,
       exportedAt: new Date().toISOString(),

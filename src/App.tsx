@@ -7,6 +7,7 @@ import { computeCustomerBalance } from './engine/ledger';
 import { fetchApiHealth, fetchAuthSession, fetchCloudBootstrap } from './lib/apiClient';
 import { sweepUnbackedInvoices, type FullErpBackupPayload } from './utils/autoBackup';
 import { subscribeCrossTabSecurity } from './utils/authSecurity';
+import { OPERATOR_ROLES, OperatorRole } from './schemas/erpSchemas';
 import { MainNavId, TopNav } from './components/TopNav';
 import { FloatingDock } from './components/FloatingDock';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -70,7 +71,6 @@ export function App() {
   const {
     products,
     customers,
-    invoices,
     ledgerEntries,
     approvals,
     hydrateFromCloud,
@@ -97,8 +97,9 @@ export function App() {
     queryKey: ['cloud-bootstrap'],
     queryFn: fetchCloudBootstrap,
     enabled: apiHealth?.mode === 'neon-postgres' && Boolean(authSession?.email),
-    staleTime: 30_000,
-    refetchInterval: 30_000,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
   });
 
   useEffect(() => {
@@ -106,6 +107,14 @@ export function App() {
       hydrateFromCloud(cloudSnapshot as Partial<FullErpBackupPayload>);
     }
   }, [cloudSnapshot, hydrateFromCloud]);
+
+  // Enforce server-authenticated role when signed into Neon Auth so UI cannot self-escalate
+  useEffect(() => {
+    const r = authSession?.role;
+    if (r && (OPERATOR_ROLES as readonly string[]).includes(r)) {
+      useErpStore.setState({ operatorRole: r as OperatorRole });
+    }
+  }, [authSession?.role]);
 
   useEffect(() => {
     return subscribeCrossTabSecurity({
@@ -161,7 +170,9 @@ export function App() {
   useEffect(() => {
     void refreshSyncCount();
     const handleAutoSync = () => {
-      void sweepUnbackedInvoices(invoices);
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const latestInvoices = useErpStore.getState().invoices;
+      void sweepUnbackedInvoices(latestInvoices);
       if (typeof navigator === 'undefined' || navigator.onLine) {
         void runSyncFlush();
       }
@@ -172,13 +183,13 @@ export function App() {
     };
     window.addEventListener('online', handleAutoSync);
     document.addEventListener('visibilitychange', handleVisibility);
-    const interval = window.setInterval(handleAutoSync, 30_000);
+    const interval = window.setInterval(handleAutoSync, 60_000);
     return () => {
       window.removeEventListener('online', handleAutoSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.clearInterval(interval);
     };
-  }, [invoices, refreshSyncCount, runSyncFlush]);
+  }, [refreshSyncCount, runSyncFlush]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -335,6 +346,23 @@ export function App() {
     setup: { breadcrumbs: ['Umair Autos', 'Shop Settings', 'Opening Setup'], title: 'Shop Setup & Backups' },
   };
 
+  useEffect(() => {
+    const pageTitle =
+      routeState === '404'
+        ? 'Page Not Found — Umair Autos ERP (Karachi)'
+        : `${headerMap[routeState].title} — Umair Autos ERP (Karachi)`;
+    document.title = pageTitle;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute(
+        'content',
+        routeState === '404'
+          ? 'Requested module not found in Umair Autos Wholesale Radiator Dealer ERP (Karachi).'
+          : `${headerMap[routeState].title} for Umair Autos — Madina Plaza, M.A. Jinnah Road, Karachi (A Maxim Thermal Enterprise).`
+      );
+    }
+  });
+
   const showLegacyPageHeader = !['dashboard', 'approvals', 'calendar', 'invoices'].includes(activeNav);
 
   const mobileSecondaryItems: { id: MainNavId; label: string; badge?: number }[] = [
@@ -414,7 +442,10 @@ export function App() {
           }
         >
           {routeState === '404' ? (
-            <NotFoundView onGoHome={() => navigate('dashboard')} />
+            <NotFoundView
+              onGoHome={() => navigate('dashboard')}
+              onNavigate={(nav) => navigate(nav)}
+            />
           ) : (
             <>
               {showLegacyPageHeader && (
@@ -423,6 +454,7 @@ export function App() {
                   title={headerMap[activeNav].title}
                   lowStockCount={lowStockCount}
                   totalUnits={totalUnits}
+                  totalSkus={products.length}
                 />
               )}
 
@@ -468,7 +500,12 @@ export function App() {
               )}
               {routeState === 'cash' && <CashExpenseView onShowToast={showToast} />}
               {routeState === 'reporting' && <ReportingView onShowToast={showToast} />}
-              {routeState === 'setup' && <SetupOpeningView onShowToast={showToast} />}
+              {routeState === 'setup' && (
+                <SetupOpeningView
+                  onShowToast={showToast}
+                  cloudRoleLocked={Boolean(authSession?.email)}
+                />
+              )}
             </>
           )}
         </Suspense>

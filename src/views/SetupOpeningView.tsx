@@ -26,9 +26,10 @@ import {
   sweepUnbackedInvoices,
 } from '../utils/autoBackup';
 
-export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> = ({
-  onShowToast,
-}) => {
+export const SetupOpeningView: React.FC<{
+  onShowToast: (msg: string) => void;
+  cloudRoleLocked?: boolean;
+}> = ({ onShowToast, cloudRoleLocked = false }) => {
   const {
     products,
     customers,
@@ -172,22 +173,30 @@ export const SetupOpeningView: React.FC<{ onShowToast: (msg: string) => void }> 
             <span>Operator Role &amp; Registered Terminal Name</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <select
-              aria-label="Operator Role"
-              value={operatorRole}
-              onChange={(e) => {
-                const next = e.target.value as OperatorRole;
-                setOperatorRole(next);
-                onShowToast(`Active operator role switched to ${next.replace('_', ' ')}`);
-              }}
-              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[12.5px] font-medium"
-            >
-              {OPERATOR_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r.replace('_', ' ').toUpperCase()}
-                </option>
-              ))}
-            </select>
+            <div>
+              <select
+                aria-label="Operator Role"
+                disabled={cloudRoleLocked}
+                value={operatorRole}
+                onChange={(e) => {
+                  const next = e.target.value as OperatorRole;
+                  setOperatorRole(next);
+                  onShowToast(`Active operator role switched to ${next.replace('_', ' ')}`);
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[12.5px] font-medium disabled:opacity-65 disabled:cursor-not-allowed"
+              >
+                {OPERATOR_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r.replace('_', ' ').toUpperCase()}
+                  </option>
+                ))}
+              </select>
+              {cloudRoleLocked && (
+                <div className="text-[10.5px] text-[var(--accent-emerald)] mt-1">
+                  Role locked to verified cloud sign-in session
+                </div>
+              )}
+            </div>
 
             <div className="flex gap-1.5">
               <div className="relative flex-1">

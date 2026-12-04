@@ -7,6 +7,7 @@ import { buildWhatsAppUrl, generateLedgerWhatsAppText } from '../utils/whatsapp'
 import { PartyPaymentDots } from '../components/ActivityDotMatrix';
 import { DataTable, ErpColumnDef } from '../components/DataTable';
 import { SlidingTabs } from '../components/SlidingTabs';
+import { getKarachiTodayIso } from '../utils/date';
 
 export const LedgerView: React.FC<{
   initialPartyId?: string;
@@ -29,7 +30,7 @@ export const LedgerView: React.FC<{
   const [payAmount, setPayAmount] = useState('50000');
   const [payMethod, setPayMethod] = useState<'Cash' | 'Bank'>('Cash');
   const [payType, setPayType] = useState<'Payment' | 'Advance'>('Payment');
-  const [payDate, setPayDate] = useState('2026-11-30');
+  const [payDate, setPayDate] = useState(() => getKarachiTodayIso());
   const [payNote, setPayNote] = useState('');
 
   const [supId, setSupId] = useState(suppliers[0]?.id ?? '');

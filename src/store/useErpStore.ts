@@ -53,6 +53,15 @@ import { getRegisteredDeviceName, setRegisteredDeviceName } from '../lib/apiClie
 import { broadcastSecurityEvent } from '../utils/authSecurity';
 import { enqueueSyncMutation, flushSyncQueue, getPendingSyncQueue } from '../utils/safeSync';
 import { FullErpBackupPayload, recordRollingSnapshot } from '../utils/autoBackup';
+import { getKarachiTodayIso } from '../utils/date';
+
+function makeUniqueId(prefix: string): string {
+  const uuid =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return `${prefix}-${uuid}`;
+}
 
 function createAlertEntry(params: {
   deviceName: string;
@@ -312,7 +321,7 @@ export const useErpStore = create<ErpState>()(
         const stockByGodam: Record<GodamId, number> = { G1: 0, G2: 0, G3: 0, G4: 0, G5: 0 };
         stockByGodam[d.initialGodam] = d.initialQty;
         const newProd: Product = {
-          id: `p-${Date.now()}`,
+          id: makeUniqueId('p'),
           sku: d.sku.toUpperCase(),
           brand: d.brand,
           name: d.name,
@@ -329,8 +338,8 @@ export const useErpStore = create<ErpState>()(
             d.initialQty > 0
               ? [
                   {
-                    id: `b-${Date.now()}`,
-                    date: new Date().toISOString().slice(0, 10),
+                    id: makeUniqueId('b'),
+                    date: getKarachiTodayIso(),
                     godam: d.initialGodam,
                     qty: d.initialQty,
                     unitCost: d.avgCost,
@@ -368,7 +377,7 @@ export const useErpStore = create<ErpState>()(
                   },
                   batches: [
                     ...p.batches,
-                    { id: `b-${Date.now()}`, date, godam, qty, unitCost },
+                    { id: makeUniqueId('b'), date, godam, qty, unitCost },
                   ],
                 }
               : p
@@ -557,7 +566,14 @@ export const useErpStore = create<ErpState>()(
           };
         }
 
-        const invoiceId = `INV-${1045 + state.invoices.length}`;
+        const existingNums = state.invoices
+          .map((inv) => {
+            const match = inv.id.match(/\d+/);
+            return match ? Number(match[0]) : 0;
+          })
+          .filter((n) => Number.isFinite(n));
+        const nextInvNum = Math.max(1044, ...existingNums) + 1;
+        const invoiceId = `INV-${nextInvNum}`;
         const newInvoice: Invoice = {
           id: invoiceId,
           date,
@@ -575,7 +591,7 @@ export const useErpStore = create<ErpState>()(
 
         const newLedgerEntries: LedgerEntry[] = [
           {
-            id: `lg-${Date.now()}-b`,
+            id: makeUniqueId('lg-b'),
             date,
             partyId: customer.id,
             partyName: customer.name,
@@ -590,7 +606,7 @@ export const useErpStore = create<ErpState>()(
 
         if (effectivePaid > 0) {
           newLedgerEntries.push({
-            id: `lg-${Date.now()}-p`,
+            id: makeUniqueId('lg-p'),
             date,
             partyId: customer.id,
             partyName: customer.name,
@@ -671,7 +687,7 @@ export const useErpStore = create<ErpState>()(
         if (!customer) return { ok: false, error: 'Customer not found' };
 
         const entry: LedgerEntry = {
-          id: `lg-${Date.now()}`,
+          id: makeUniqueId('lg-pay'),
           date,
           partyId: customer.id,
           partyName: customer.name,
@@ -717,16 +733,17 @@ export const useErpStore = create<ErpState>()(
         const supplier = get().suppliers.find((sup) => sup.id === supplierId);
         if (!supplier) return { ok: false, error: 'Supplier not found' };
 
+        // Double-entry: paying a supplier reduces Accounts Payable (debit) and reduces Cash/Bank (handled in ledger summary)
         const entry: LedgerEntry = {
-          id: `lg-${Date.now()}-sup`,
+          id: makeUniqueId('lg-sup'),
           date,
           partyId: supplier.id,
           partyName: supplier.vendorName,
           partyType: 'Supplier',
           entryType: 'Payable',
           method,
-          debit: 0,
-          credit: amount,
+          debit: amount,
+          credit: 0,
           note: note || `Vendor settlement via ${method}`,
         };
 
@@ -735,6 +752,16 @@ export const useErpStore = create<ErpState>()(
             sup.id === supplierId ? { ...sup, totalPaid: sup.totalPaid + amount } : sup
           ),
           ledgerEntries: [entry, ...s.ledgerEntries],
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: s.deviceName,
+              actorRole: s.operatorRole,
+              title: `Supplier paid · ${supplier.vendorName}`,
+              detail: `Rs ${amount.toLocaleString()} via ${method}`,
+              refId: entry.id,
+            }),
+            ...s.ownerAlerts,
+          ].slice(0, 60),
         }));
         return {
           ok: true,
@@ -748,7 +775,7 @@ export const useErpStore = create<ErpState>()(
           return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid expense' };
         }
         const exp: ExpenseRecord = {
-          id: `ex-${Date.now()}`,
+          id: makeUniqueId('ex'),
           ...parsed.data,
         };
         set((s) => ({
@@ -791,8 +818,15 @@ export const useErpStore = create<ErpState>()(
           s.expenses
         );
         const variance = parsed.data.countedCash - drawer.cashInDrawer;
+        const existingShiftNums = s.shifts
+          .map((sh) => {
+            const m = sh.id.match(/\d+/);
+            return m ? Number(m[0]) : 0;
+          })
+          .filter((n) => Number.isFinite(n));
+        const nextShiftNum = Math.max(900, ...existingShiftNums) + 1;
         const closing: ShiftClosing = {
-          id: `SHF-${901 + s.shifts.length}`,
+          id: `SHF-${nextShiftNum}`,
           date: parsed.data.date,
           operatorName: parsed.data.operatorName,
           expectedCash: drawer.cashInDrawer,
@@ -801,7 +835,33 @@ export const useErpStore = create<ErpState>()(
           bankTotal: drawer.bankBalance,
           note: parsed.data.note || (variance === 0 ? 'Balanced drawer close' : 'Drawer variance logged'),
         };
-        set({ shifts: [closing, ...s.shifts] });
+        set({
+          shifts: [closing, ...s.shifts],
+          ownerAlerts: [
+            createAlertEntry({
+              deviceName: s.deviceName,
+              actorRole: s.operatorRole,
+              title: `${closing.id} closed by ${closing.operatorName}`,
+              detail: `Counted Rs ${closing.countedCash.toLocaleString()} · Variance Rs ${variance.toLocaleString()}`,
+              refId: closing.id,
+            }),
+            ...s.ownerAlerts,
+          ].slice(0, 60),
+        });
+        void enqueueSyncMutation(
+          'SHIFT_CLOSE',
+          `${closing.id} · ${closing.operatorName} · Counted Rs ${closing.countedCash.toLocaleString()}`,
+          {
+            id: closing.id,
+            date: closing.date,
+            operatorName: closing.operatorName,
+            expectedCash: closing.expectedCash,
+            countedCash: closing.countedCash,
+            variance: closing.variance,
+            bankTotal: closing.bankTotal,
+            note: closing.note,
+          }
+        ).then((count) => set({ pendingSyncCount: count }));
         return {
           ok: true,
           message: `Shift ${closing.id} closed (Variance: Rs ${variance.toLocaleString()})`,
@@ -875,7 +935,7 @@ export const useErpStore = create<ErpState>()(
         }
         const safeOpening = Math.max(0, Number.isFinite(openingReceivable) ? openingReceivable : 0);
         const newCust: Customer = {
-          id: `c-${Date.now()}`,
+          id: makeUniqueId('c'),
           name: cleanName,
           city: cleanCity,
           phone: phone?.trim() || undefined,
@@ -900,7 +960,7 @@ export const useErpStore = create<ErpState>()(
         };
         const count = get().approvals.length + 1;
         const item: ApprovalItem = {
-          id: `apr-${Date.now()}`,
+          id: makeUniqueId('apr'),
           refCode: `${prefixMap[d.type]}-${210 + count}`,
           type: d.type,
           title: d.title,
@@ -911,7 +971,7 @@ export const useErpStore = create<ErpState>()(
           requestedBy: d.requestedBy,
           requesterRole: d.requesterRole,
           requestedAtLabel: 'Just now',
-          createdDate: new Date().toISOString().slice(0, 10),
+          createdDate: getKarachiTodayIso(),
           status: 'pending',
           productId: d.productId,
           godam: d.godam,
@@ -931,7 +991,7 @@ export const useErpStore = create<ErpState>()(
           return { ok: false, error: `${item.refCode} has already been ${item.status}` };
         }
 
-        const today = new Date().toISOString().slice(0, 10);
+        const today = getKarachiTodayIso();
         let nextProducts = s.products;
         let nextExpenses = s.expenses;
         let nextLedger = s.ledgerEntries;
@@ -1092,7 +1152,7 @@ export const useErpStore = create<ErpState>()(
           return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid schedule event' };
         }
         const evt: ScheduleEvent = {
-          id: `evt-${Date.now()}`,
+          id: makeUniqueId('evt'),
           ...parsed.data,
           status: 'open',
           reminderCount: 0,

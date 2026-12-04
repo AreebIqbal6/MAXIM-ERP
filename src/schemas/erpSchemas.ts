@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+export const IsoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use valid YYYY-MM-DD date format');
+
 export const GODAM_IDS = ['G1', 'G2', 'G3', 'G4', 'G5'] as const;
 export type GodamId = (typeof GODAM_IDS)[number];
 
@@ -42,9 +46,9 @@ export const CreateProductSchema = z.object({
 export const StockIntakeSchema = z.object({
   productId: z.string().min(1, 'Select a product'),
   godam: GodamIdSchema,
-  qty: z.number().positive('Quantity must be greater than 0').max(100000),
+  qty: z.number().int('Quantity must be a whole number').positive('Quantity must be greater than 0').max(100000),
   unitCost: z.number().nonnegative('Unit cost cannot be negative').max(10000000),
-  date: z.string().min(1),
+  date: IsoDateSchema,
 });
 
 export const TransferStockSchema = z
@@ -63,26 +67,34 @@ export const InvoiceLineInputSchema = z.object({
   productId: z.string().min(1),
   godam: GodamIdSchema,
   unitMode: UnitModeSchema,
-  qty: z.number().positive('Quantity must be greater than 0').max(100000),
+  qty: z.number().int('Quantity must be a whole number').positive('Quantity must be greater than 0').max(100000),
   weightKg: z.number().nonnegative().max(1000000).default(0),
   sellRate: z.number().positive('Selling rate must be positive').max(10000000),
 });
 
-export const CreateInvoiceSchema = z.object({
-  customerId: z.string().min(1, 'Select a customer'),
-  paymentMethod: z.enum(['Cash', 'Bank', 'Credit']),
-  paidAmount: z.number().nonnegative().max(1000000000),
-  date: z.string().min(1),
-  dueDate: z.string().optional(),
-  lines: z.array(InvoiceLineInputSchema).min(1, 'Add at least one invoice line'),
-});
+export const CreateInvoiceSchema = z
+  .object({
+    customerId: z.string().min(1, 'Select a customer'),
+    paymentMethod: z.enum(['Cash', 'Bank', 'Credit']),
+    paidAmount: z.number().nonnegative().max(1000000000),
+    date: IsoDateSchema,
+    dueDate: IsoDateSchema.optional(),
+    lines: z
+      .array(InvoiceLineInputSchema)
+      .min(1, 'Add at least one invoice line')
+      .max(100, 'Maximum 100 lines per invoice'),
+  })
+  .refine((v) => !v.dueDate || v.dueDate >= v.date, {
+    message: 'Due date cannot be earlier than invoice date',
+    path: ['dueDate'],
+  });
 
 export const PaymentEntrySchema = z.object({
   customerId: z.string().min(1, 'Select a customer'),
   amount: z.number().positive('Amount must be greater than 0').max(1000000000),
   method: z.enum(['Cash', 'Bank']),
   entryType: z.enum(['Payment', 'Advance']),
-  date: z.string().min(1),
+  date: IsoDateSchema,
   note: z.string().trim().max(160),
 });
 
@@ -90,7 +102,7 @@ export const SupplierPaymentSchema = z.object({
   supplierId: z.string().min(1, 'Select a supplier'),
   amount: z.number().positive('Amount must be greater than 0').max(1000000000),
   method: z.enum(['Cash', 'Bank']),
-  date: z.string().min(1),
+  date: IsoDateSchema,
   note: z.string().trim().max(160),
 });
 
@@ -105,13 +117,13 @@ export const ExpenseEntrySchema = z.object({
   ]),
   amount: z.number().positive('Amount must be greater than 0').max(100000000),
   method: z.enum(['Cash', 'Bank']),
-  date: z.string().min(1),
+  date: IsoDateSchema,
 });
 
 export const ShiftClosingSchema = z.object({
   operatorName: z.string().trim().min(2, 'Enter operator name').max(60),
   countedCash: z.number().nonnegative('Counted cash cannot be negative').max(1000000000),
-  date: z.string().min(1),
+  date: IsoDateSchema,
   note: z.string().trim().max(160),
 });
 
@@ -119,7 +131,7 @@ export const OpeningBalanceSchema = z.object({
   openingCash: z.number().nonnegative().max(1000000000),
   openingBank: z.number().nonnegative().max(1000000000),
   openingPayable: z.number().nonnegative().max(1000000000),
-  startDate: z.string().min(1),
+  startDate: IsoDateSchema,
 });
 
 export interface StockBatch {
@@ -327,7 +339,7 @@ export const SCHEDULE_CATEGORIES = [
 export type ScheduleCategory = (typeof SCHEDULE_CATEGORIES)[number];
 
 export const CreateScheduleEventSchema = z.object({
-  date: z.string().min(8),
+  date: IsoDateSchema,
   title: z.string().trim().min(3, 'Enter event title').max(100),
   category: z.enum(SCHEDULE_CATEGORIES),
   partyOrGodam: z.string().trim().min(2).max(80),
@@ -345,3 +357,134 @@ export interface ScheduleEvent {
   refId?: string;
   reminderCount: number;
 }
+
+const BackupProductSchema = z.object({
+  id: z.string().min(1),
+  sku: z.string().min(1),
+  brand: z.string().min(1),
+  name: z.string().min(1),
+  category: ProductCategorySchema,
+  size: z.string().min(1),
+  rows: z.string().optional(),
+  unitMode: UnitModeSchema,
+  avgCost: z.number().nonnegative(),
+  sellPrice: z.number().nonnegative(),
+  kgPerPc: z.number().positive(),
+  reorderPoint: z.number().int().nonnegative(),
+  stockByGodam: z.record(GodamIdSchema, z.number().int().nonnegative()),
+  batches: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        date: IsoDateSchema,
+        godam: GodamIdSchema,
+        qty: z.number().int().nonnegative(),
+        unitCost: z.number().nonnegative(),
+      })
+    )
+    .default([]),
+});
+
+const BackupCustomerSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  city: z.string().min(1),
+  phone: z.string().optional(),
+  isWalking: z.boolean(),
+  openingReceivable: z.number().nonnegative(),
+});
+
+const BackupSupplierSchema = z.object({
+  id: z.string().min(1),
+  vendorName: z.string().min(1),
+  city: z.string().min(1),
+  phone: z.string().optional(),
+  totalBilled: z.number().nonnegative(),
+  totalPaid: z.number().nonnegative(),
+  note: z.string().default(''),
+});
+
+const BackupInvoiceLineSchema = z.object({
+  productId: z.string().min(1),
+  productName: z.string().min(1),
+  brand: z.string().min(1),
+  size: z.string().min(1),
+  godam: GodamIdSchema,
+  unitMode: UnitModeSchema,
+  qty: z.number().int().positive(),
+  weightKg: z.number().nonnegative(),
+  sellRate: z.number().nonnegative(),
+  avgCostSnapshot: z.number().nonnegative(),
+  lineTotal: z.number(),
+  lineProfit: z.number(),
+});
+
+const BackupInvoiceSchema = z.object({
+  id: z.string().min(1),
+  date: IsoDateSchema,
+  dueDate: IsoDateSchema.optional(),
+  customerId: z.string().min(1),
+  customerName: z.string().min(1),
+  isWalking: z.boolean(),
+  paymentMethod: z.enum(['Cash', 'Bank', 'Credit']),
+  paidAmount: z.number().nonnegative(),
+  subtotal: z.number().nonnegative(),
+  totalProfit: z.number(),
+  deviceName: z.string().optional(),
+  lines: z.array(BackupInvoiceLineSchema),
+});
+
+const BackupLedgerEntrySchema = z.object({
+  id: z.string().min(1),
+  date: IsoDateSchema,
+  partyId: z.string().min(1),
+  partyName: z.string().min(1),
+  partyType: z.enum(['Customer', 'Walking', 'Supplier']),
+  entryType: z.enum(['Opening', 'Bill', 'Payment', 'Advance', 'Payable']),
+  method: z.enum(['Cash', 'Bank', 'Ledger']),
+  debit: z.number().nonnegative(),
+  credit: z.number().nonnegative(),
+  note: z.string().default(''),
+});
+
+const BackupExpenseSchema = z.object({
+  id: z.string().min(1),
+  date: IsoDateSchema,
+  title: z.string().min(1),
+  category: z.enum([
+    'Factory Labor',
+    'Electricity & Fuel',
+    'Freight & Cartage',
+    'Materials & Consumables',
+    'Rent & Overhead',
+  ]),
+  amount: z.number().nonnegative(),
+  method: z.enum(['Cash', 'Bank']),
+});
+
+const BackupShiftSchema = z.object({
+  id: z.string().min(1),
+  date: IsoDateSchema,
+  operatorName: z.string().min(1),
+  expectedCash: z.number(),
+  countedCash: z.number().nonnegative(),
+  variance: z.number(),
+  bankTotal: z.number(),
+  note: z.string().default(''),
+});
+
+export const FullErpBackupSchema = z.object({
+  system: z.string().optional(),
+  exportedAt: z.string().optional(),
+  products: z.array(BackupProductSchema).max(5000),
+  customers: z.array(BackupCustomerSchema).max(5000),
+  suppliers: z.array(BackupSupplierSchema).max(1000).default([]),
+  invoices: z.array(BackupInvoiceSchema).max(50000),
+  ledgerEntries: z.array(BackupLedgerEntrySchema).max(100000),
+  expenses: z.array(BackupExpenseSchema).max(50000).default([]),
+  shifts: z.array(BackupShiftSchema).max(10000).default([]),
+  openingCash: z.number().nonnegative().optional(),
+  openingBank: z.number().nonnegative().optional(),
+  openingPayable: z.number().nonnegative().optional(),
+  startDate: IsoDateSchema.optional(),
+});

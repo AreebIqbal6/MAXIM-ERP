@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { ErpDatabase } from '../../db';
 import {
@@ -19,6 +20,7 @@ import {
   suppliers,
 } from '../../db/schema';
 import { computeLineAmounts, computeWeightedAverageCost } from '../../engine/costing';
+import { computeInvoiceAgingSummary } from '../../engine/analytics';
 import {
   GODAM_IDS,
   GodamId,
@@ -26,6 +28,10 @@ import {
   OperatorRole,
 } from '../../schemas/erpSchemas';
 import { emitOwnerAlert } from '../middleware/deviceContext';
+
+function makeServerId(prefix: string): string {
+  return `${prefix}-${randomUUID()}`;
+}
 
 export interface AlternateGodamAvailability {
   godam: GodamId;
@@ -39,7 +45,11 @@ export type ServerActionError = {
   alternateGodams?: AlternateGodamAvailability[];
 };
 
-export async function fetchBootstrapSnapshot(db: ErpDatabase) {
+export async function fetchBootstrapSnapshot(
+  db: ErpDatabase,
+  actorRole: OperatorRole = 'owner'
+) {
+  const canViewCostAndOwnerData = actorRole === 'owner' || actorRole === 'manager';
   const [
     prodRows,
     stockRows,
@@ -94,15 +104,17 @@ export async function fetchBootstrapSnapshot(db: ErpDatabase) {
       }));
     return {
       ...p,
+      avgCost: canViewCostAndOwnerData ? p.avgCost : 0,
       rows: p.rows ?? undefined,
       kgPerPc: Number(p.kgPerPc),
       stockByGodam: stockMap,
-      batches,
+      batches: canViewCostAndOwnerData ? batches : [],
     };
   });
 
   const hydratedInvoices = invRows.map((inv) => ({
     ...inv,
+    totalProfit: canViewCostAndOwnerData ? inv.totalProfit : 0,
     dueDate: inv.dueDate ?? undefined,
     lines: invLineRows
       .filter((l) => l.invoiceId === inv.id)
@@ -116,9 +128,9 @@ export async function fetchBootstrapSnapshot(db: ErpDatabase) {
         qty: l.qty,
         weightKg: Number(l.weightKg),
         sellRate: l.sellRate,
-        avgCostSnapshot: l.avgCostSnapshot,
+        avgCostSnapshot: canViewCostAndOwnerData ? l.avgCostSnapshot : 0,
         lineTotal: l.lineTotal,
-        lineProfit: l.lineProfit,
+        lineProfit: canViewCostAndOwnerData ? l.lineProfit : 0,
       })),
   }));
 
@@ -140,15 +152,17 @@ export async function fetchBootstrapSnapshot(db: ErpDatabase) {
     approvals: approvalRows,
     inboundOrders: inboundRows,
     scheduleEvents: scheduleRows,
-    openingCash: opening.openingCash,
-    openingBank: opening.openingBank,
-    openingPayable: opening.openingPayable,
+    openingCash: canViewCostAndOwnerData ? opening.openingCash : 0,
+    openingBank: canViewCostAndOwnerData ? opening.openingBank : 0,
+    openingPayable: canViewCostAndOwnerData ? opening.openingPayable : 0,
     startDate: opening.startDate,
-    ownerAlerts: alertRows.map((a) => ({
-      ...a,
-      createdAt: a.createdAt.toISOString(),
-      refId: a.refId ?? undefined,
-    })),
+    ownerAlerts: canViewCostAndOwnerData
+      ? alertRows.map((a) => ({
+          ...a,
+          createdAt: a.createdAt.toISOString(),
+          refId: a.refId ?? undefined,
+        }))
+      : [],
     deviceTerminals: deviceRows.map((d) => ({
       ...d,
       lastSeenAt: d.lastSeenAt.toISOString(),
@@ -203,26 +217,50 @@ export async function txCreateInvoice(
     }
 
     const builtLines: InvoiceLine[] = [];
-    const stagedStockDeductions: { stockRowId: string; newQty: number }[] = [];
+    // Lock each distinct productId in deterministic sorted order to prevent concurrent deadlock,
+    // and track running qty inside lockedStockByProduct so same-SKU multi-line bills never oversell.
+    const uniqueProductIds = [...new Set(input.lines.map((l) => l.productId))].sort();
+    const productById = new Map<string, typeof products.$inferSelect>();
+    const lockedStockByProduct = new Map<
+      string,
+      Map<GodamId, { stockRowId: string; qty: number }>
+    >();
 
-    for (const line of input.lines) {
-      const [prod] = await tx.select().from(products).where(eq(products.id, line.productId));
+    for (const pid of uniqueProductIds) {
+      const [prod] = await tx.select().from(products).where(eq(products.id, pid));
       if (!prod) {
         return { ok: false as const, status: 404 as const, error: 'Selected product not found' };
       }
+      productById.set(pid, prod);
 
-      // Lock all godam rows for this product cleanly with FOR UPDATE
       const stockResult = await tx.execute(
-        sql`SELECT id, godam_id, qty FROM godam_stock WHERE product_id = ${line.productId} FOR UPDATE`
+        sql`SELECT id, godam_id, qty FROM godam_stock WHERE product_id = ${pid} FOR UPDATE`
       );
       const rows = stockResult.rows as { id: string; godam_id: string; qty: number }[];
-      const targetRow = rows.find((r) => r.godam_id === line.godam);
-      const avail = Number(targetRow?.qty ?? 0);
+      const bayMap = new Map<GodamId, { stockRowId: string; qty: number }>();
+      for (const r of rows) {
+        if ((GODAM_IDS as readonly string[]).includes(r.godam_id)) {
+          bayMap.set(r.godam_id as GodamId, { stockRowId: r.id, qty: Number(r.qty) });
+        }
+      }
+      lockedStockByProduct.set(pid, bayMap);
+    }
+
+    const updatedStockRows = new Map<string, number>();
+
+    for (const line of input.lines) {
+      const prod = productById.get(line.productId)!;
+      const bayMap = lockedStockByProduct.get(line.productId)!;
+      const targetRow = bayMap.get(line.godam);
+      const avail = targetRow?.qty ?? 0;
 
       if (avail < line.qty || !targetRow) {
-        const alternateGodams: AlternateGodamAvailability[] = rows
-          .filter((r) => r.godam_id !== line.godam && Number(r.qty) > 0)
-          .map((r) => ({ godam: r.godam_id as GodamId, qty: Number(r.qty) }));
+        const alternateGodams: AlternateGodamAvailability[] = [];
+        for (const [gId, info] of bayMap.entries()) {
+          if (gId !== line.godam && info.qty > 0) {
+            alternateGodams.push({ godam: gId, qty: info.qty });
+          }
+        }
         return {
           ok: false as const,
           status: 409 as const,
@@ -231,7 +269,8 @@ export async function txCreateInvoice(
         };
       }
 
-      stagedStockDeductions.push({ stockRowId: targetRow.id, newQty: avail - line.qty });
+      targetRow.qty = avail - line.qty;
+      updatedStockRows.set(targetRow.stockRowId, targetRow.qty);
 
       const amounts = computeLineAmounts({
         unitMode: line.unitMode,
@@ -274,15 +313,19 @@ export async function txCreateInvoice(
       };
     }
 
-    for (const d of stagedStockDeductions) {
+    for (const [stockRowId, newQty] of updatedStockRows.entries()) {
       await tx
         .update(godamStock)
-        .set({ qty: d.newQty, updatedAt: new Date() })
-        .where(eq(godamStock.id, d.stockRowId));
+        .set({ qty: newQty, updatedAt: new Date() })
+        .where(eq(godamStock.id, stockRowId));
     }
 
-    const countRows = await tx.execute(sql`SELECT COUNT(*)::int AS cnt FROM invoices`);
-    const nextNum = 1045 + Number((countRows.rows[0] as { cnt?: number })?.cnt ?? 0);
+    // Advisory lock guarantees sequential gap-free invoice IDs under concurrency
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(7042101)`);
+    const maxRows = await tx.execute(
+      sql`SELECT COALESCE(MAX(NULLIF(regexp_replace(id, '[^0-9]', '', 'g'), '')::int), 1044) AS max_num FROM invoices`
+    );
+    const nextNum = Number((maxRows.rows[0] as { max_num?: number })?.max_num ?? 1044) + 1;
     const invoiceId = `INV-${nextNum}`;
 
     await tx.insert(invoices).values({
@@ -321,7 +364,7 @@ export async function txCreateInvoice(
     }
 
     await tx.insert(ledgerEntries).values({
-      id: `lg-${Date.now()}-b`,
+      id: makeServerId('lg-b'),
       date: input.date,
       partyId: customer.id,
       partyName: customer.name,
@@ -336,7 +379,7 @@ export async function txCreateInvoice(
 
     if (effectivePaid > 0) {
       await tx.insert(ledgerEntries).values({
-        id: `lg-${Date.now()}-p`,
+        id: makeServerId('lg-p'),
         date: input.date,
         partyId: customer.id,
         partyName: customer.name,
@@ -417,7 +460,7 @@ export async function txAddStockIntake(
     }
 
     await tx.insert(stockBatches).values({
-      id: `b-${Date.now()}`,
+      id: makeServerId('b'),
       productId: input.productId,
       date: input.date,
       godamId: input.godam,
@@ -508,15 +551,36 @@ export async function txTransferGodam(
 }
 
 export async function txScanOverdueInvoices(db: ErpDatabase, referenceDate: string): Promise<number> {
-  const creditInvoices = await db
-    .select()
-    .from(invoices)
-    .where(eq(invoices.paymentMethod, 'Credit'));
+  const [invRows, custRows, ledgerRows] = await Promise.all([
+    db.select().from(invoices),
+    db.select().from(customers),
+    db.select().from(ledgerEntries),
+  ]);
+
+  const aging = computeInvoiceAgingSummary({
+    invoices: invRows.map((i) => ({
+      ...i,
+      paymentMethod: i.paymentMethod as 'Cash' | 'Bank' | 'Credit',
+      dueDate: i.dueDate ?? undefined,
+      lines: [],
+    })),
+    customers: custRows.map((c) => ({
+      ...c,
+      phone: c.phone ?? undefined,
+    })),
+    ledgerEntries: ledgerRows.map((l) => ({
+      ...l,
+      partyType: l.partyType as 'Customer' | 'Walking' | 'Supplier',
+      entryType: l.entryType as 'Opening' | 'Bill' | 'Payment' | 'Advance' | 'Payable',
+      method: l.method as 'Cash' | 'Bank' | 'Ledger',
+    })),
+    referenceDate,
+  });
 
   let created = 0;
-  for (const inv of creditInvoices) {
-    if (!inv.dueDate || inv.dueDate >= referenceDate) continue;
-    const dueLeft = Math.max(0, inv.subtotal - inv.paidAmount);
+  for (const inv of invRows) {
+    if (inv.paymentMethod !== 'Credit' || !inv.dueDate || inv.dueDate >= referenceDate) continue;
+    const dueLeft = aging.invoiceStatuses[inv.id]?.balanceDue ?? 0;
     if (dueLeft <= 0) continue;
 
     await emitOwnerAlert(db, {

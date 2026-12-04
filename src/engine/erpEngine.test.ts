@@ -20,6 +20,7 @@ import {
   computeReceivablesHealth,
 } from './analytics';
 import {
+  CreateInvoiceSchema,
   Customer,
   ExpenseRecord,
   Invoice,
@@ -33,9 +34,11 @@ import {
   generateInvoiceWhatsAppText,
 } from '../utils/whatsapp';
 import { idbGet, idbSet } from '../utils/idbStorage';
-import { clearSyncQueue, enqueueSyncMutation, getPendingSyncQueue } from '../utils/safeSync';
+import { clearSyncQueue, enqueueSyncMutation, flushSyncQueue, getPendingSyncQueue } from '../utils/safeSync';
 import { amountToWordsPkr } from '../utils/currency';
-import { generateInvoiceSql, getBackupSnapshots, recordRollingSnapshot } from '../utils/autoBackup';
+import { generateInvoiceSql, getBackupSnapshots, parseFullErpJsonBackup, recordRollingSnapshot } from '../utils/autoBackup';
+import { getKarachiTodayIso } from '../utils/date';
+import { escapeCsvField, sanitizeSpreadsheetCell } from '../utils/exportSafe';
 import { buildInvoicePdfBytes } from '../utils/exportPdf';
 import { buildSingleInvoiceExcelBytes } from '../utils/exportExcel';
 import { compareVersions, isVersionOutdated } from '../utils/versionEnforcer';
@@ -632,5 +635,195 @@ describe('Analytics, Forecasting & Security Schema Validation', () => {
     store.hydrateFromCloud({ openingCash: 333000, startDate: '2026-12-01' });
     expect(useErpStore.getState().openingCash).toBe(333000);
     expect(useErpStore.getState().startDate).toBe('2026-12-01');
+  });
+
+  it('subtracts supplier cash/bank payouts from drawer & payables without inflating receivables', () => {
+    useErpStore.getState().resetDemoData();
+    const before = useErpStore.getState();
+    const beforeDrawer = computeCashDrawerSummary(
+      before.openingCash,
+      before.openingBank,
+      before.ledgerEntries,
+      before.expenses
+    );
+    const beforeDaily = computeDailyReceivables(before.ledgerEntries, '2026-12-04');
+    const beforeSummary = computeMonthlySummary({
+      invoices: before.invoices,
+      products: before.products,
+      customers: before.customers,
+      ledgerEntries: before.ledgerEntries,
+      expenses: before.expenses,
+      openingPayable: before.openingPayable,
+    });
+
+    const payRes = useErpStore.getState().recordSupplierPayment({
+      supplierId: 'sup-brass',
+      amount: 100000,
+      method: 'Cash',
+      date: '2026-12-04',
+      note: 'Cash paid to supplier',
+    });
+    expect(payRes.ok).toBe(true);
+
+    const after = useErpStore.getState();
+    const afterDrawer = computeCashDrawerSummary(
+      after.openingCash,
+      after.openingBank,
+      after.ledgerEntries,
+      after.expenses
+    );
+    const afterDaily = computeDailyReceivables(after.ledgerEntries, '2026-12-04');
+    const afterSummary = computeMonthlySummary({
+      invoices: after.invoices,
+      products: after.products,
+      customers: after.customers,
+      ledgerEntries: after.ledgerEntries,
+      expenses: after.expenses,
+      openingPayable: after.openingPayable,
+    });
+
+    // Cash drawer MUST drop by 100,000 (not increase!)
+    expect(afterDrawer.cashInDrawer).toBe(beforeDrawer.cashInDrawer - 100000);
+    expect(afterDrawer.supplierCashOutflows).toBe(beforeDrawer.supplierCashOutflows + 100000);
+    // Customer daily receivables must be completely unaffected by supplier payout
+    expect(afterDaily.ledgerCollectedToday).toBe(beforeDaily.ledgerCollectedToday);
+    // Total payables must decrease by 100,000
+    expect(afterSummary.totalPayables).toBe(Math.max(0, beforeSummary.totalPayables - 100000));
+  });
+
+  it('blocks multi-line same-SKU oversells and enforces integer qty & dueDate >= date', () => {
+    const store = useErpStore.getState();
+    store.resetDemoData();
+    const prod = useErpStore.getState().products[0];
+    const cust = useErpStore.getState().customers.find((c) => !c.isWalking)!;
+    const g1Qty = prod.stockByGodam.G1;
+
+    // Two lines in the same bill for the same SKU in G1 summing > g1Qty
+    const oversellRes = useErpStore.getState().createInvoice({
+      customerId: cust.id,
+      paymentMethod: 'Credit',
+      paidAmount: 0,
+      date: '2026-12-04',
+      dueDate: '2026-12-15',
+      lines: [
+        {
+          productId: prod.id,
+          godam: 'G1',
+          unitMode: prod.unitMode,
+          qty: Math.max(1, g1Qty - 1),
+          weightKg: prod.kgPerPc,
+          sellRate: prod.sellPrice,
+        },
+        {
+          productId: prod.id,
+          godam: 'G1',
+          unitMode: prod.unitMode,
+          qty: 2,
+          weightKg: prod.kgPerPc * 2,
+          sellRate: prod.sellPrice,
+        },
+      ],
+    });
+    expect(oversellRes.ok).toBe(false);
+
+    // Schema rejects dueDate earlier than date and fractional qty
+    const badDateSchema = CreateInvoiceSchema.safeParse({
+      customerId: cust.id,
+      paymentMethod: 'Credit',
+      paidAmount: 0,
+      date: '2026-12-10',
+      dueDate: '2026-12-01',
+      lines: [
+        {
+          productId: prod.id,
+          godam: 'G1',
+          unitMode: 'pc',
+          qty: 1,
+          weightKg: 0,
+          sellRate: 53000,
+        },
+      ],
+    });
+    expect(badDateSchema.success).toBe(false);
+
+    const fractionalQtySchema = CreateInvoiceSchema.safeParse({
+      customerId: cust.id,
+      paymentMethod: 'Cash',
+      paidAmount: 53000,
+      date: '2026-12-10',
+      lines: [
+        {
+          productId: prod.id,
+          godam: 'G1',
+          unitMode: 'pc',
+          qty: 1.5,
+          weightKg: 0,
+          sellRate: 53000,
+        },
+      ],
+    });
+    expect(fractionalQtySchema.success).toBe(false);
+  });
+
+  it('neutralizes CSV/Excel formula injection, validates backups via Zod & computes PKT dates', () => {
+    expect(sanitizeSpreadsheetCell('=CMD|"/C calc"!A0')).toBe('\'=CMD|"/C calc"!A0');
+    expect(sanitizeSpreadsheetCell('+SUM(A1:A5)')).toBe('\'+SUM(A1:A5)');
+    expect(escapeCsvField('=1+1, "quote"')).toBe('"\'=1+1, ""quote"""');
+
+    // UTC 20:30 on Dec 4 is already Dec 05 01:30 AM in Karachi (PKT UTC+5)
+    expect(getKarachiTodayIso(new Date('2026-12-04T20:30:00Z'))).toBe('2026-12-05');
+
+    // Reject negative stock or corrupted backup schema and strip prototype pollution keys
+    const badBackup = parseFullErpJsonBackup(
+      JSON.stringify({
+        products: [
+          {
+            id: 'p1',
+            sku: 'K1',
+            brand: 'King',
+            name: 'Bad',
+            category: 'Radiator',
+            size: '26"',
+            unitMode: 'pc',
+            avgCost: -500,
+            sellPrice: 1000,
+            kgPerPc: 10,
+            reorderPoint: 2,
+            stockByGodam: { G1: 1, G2: 0, G3: 0, G4: 0, G5: 0 },
+          },
+        ],
+        customers: [],
+        invoices: [],
+        ledgerEntries: [],
+      })
+    );
+    expect(badBackup.ok).toBe(false);
+  });
+
+  it('locks protected alert dismissal behind auth and rejects oversized/malformed requests', async () => {
+    const alertRes = await erpApp.request('/api/erp/alerts/alr-1/read', { method: 'POST' });
+    expect([401, 503]).toContain(alertRes.status);
+
+    const oversizeRes = await erpApp.request('/api/erp/invoices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'x'.repeat(1_050_000),
+    });
+    expect(oversizeRes.status).toBe(413);
+  });
+
+  it('preserves concurrent sync mutations enqueued during flushSyncQueue', async () => {
+    await clearSyncQueue();
+    await enqueueSyncMutation('SHIFT_CLOSE', 'SHF-CONC', { date: '2026-12-04', operatorName: 'Waleed', countedCash: 1000, note: '' });
+    const [flushRes, enqueueCount] = await Promise.all([
+      flushSyncQueue(),
+      enqueueSyncMutation('EXPENSE', 'EXP-CONC', { title: 'Test', category: 'Factory Labor', amount: 500, method: 'Cash', date: '2026-12-04' }),
+    ]);
+    expect(enqueueCount).toBeGreaterThanOrEqual(1);
+    const q = await getPendingSyncQueue();
+    expect(q.some((m) => m.summary === 'SHF-CONC')).toBe(true);
+    expect(q.some((m) => m.summary === 'EXP-CONC')).toBe(true);
+    expect(flushRes.remaining).toBeGreaterThanOrEqual(1);
+    await clearSyncQueue();
   });
 });

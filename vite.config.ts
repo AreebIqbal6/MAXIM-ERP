@@ -23,6 +23,7 @@ export default defineConfig({
         'brand/umair-autos-logo-dark.png',
         'brand/umair-autos-mark-192.png',
         'brand/umair-autos-mark-512.png',
+        'brand/umair-autos-og.png',
         'robots.txt',
       ],
       manifest: {

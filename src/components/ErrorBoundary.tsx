@@ -1,4 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
+import { getKarachiTodayIso } from '../utils/date';
+import { triggerBlobDownload } from '../utils/exportSafe';
 
 interface Props {
   children?: ReactNode;
@@ -23,24 +25,78 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error('Unhandled ERP runtime error:', error, errorInfo);
   }
 
+  private handleEmergencyBackup = async () => {
+    try {
+      const { idbGet } = await import('../utils/idbStorage');
+      const vault = await idbGet<unknown>('umair_autos_karachi_erp_v3', null);
+      const payload = JSON.stringify(
+        {
+          system: 'Umair Autos Emergency Recovery Export',
+          exportedAt: new Date().toISOString(),
+          vault,
+        },
+        null,
+        2
+      );
+      triggerBlobDownload(
+        new Blob([payload], { type: 'application/json;charset=utf-8' }),
+        `Umair-Autos-Emergency-Recovery-${getKarachiTodayIso()}.json`
+      );
+    } catch {
+      // ignore emergency export error
+    }
+  };
+
+  private handleResetCacheAndReload = async () => {
+    try {
+      const { idbDel } = await import('../utils/idbStorage');
+      await idbDel('umair_autos_karachi_erp_v3');
+    } catch {
+      // ignore delete error
+    }
+    window.location.href = '/';
+  };
+
   public render() {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen w-full flex items-center justify-center bg-[var(--bg-canvas)] p-6">
           <div className="max-w-md w-full cadra-card p-6 text-center space-y-3">
             <h1 className="text-lg font-semibold text-[var(--text-primary)]">
-              Workspace recovery required
+              Shop Workspace Recovery Needed
             </h1>
-            <p className="text-[13px] text-[var(--text-secondary)] break-words">
-              {this.state.error?.message || 'An unexpected rendering issue occurred.'}
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              A temporary display error interrupted the screen. Your local data has not been erased — reload or export a recovery copy below.
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12.5px] font-medium cursor-pointer btn-press"
-            >
-              Reload Workspace
-            </button>
+            {this.state.error?.message && (
+              <details className="text-left text-[11px] text-[var(--text-muted)] bg-[var(--bg-surface-subtle)] p-2.5 rounded-xl border border-[var(--border-subtle)]">
+                <summary className="cursor-pointer font-medium">Technical details</summary>
+                <div className="mt-1 break-words font-mono">{this.state.error.message}</div>
+              </details>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-full bg-[var(--bg-active-pill)] text-[var(--text-active-pill)] text-[12.5px] font-medium cursor-pointer btn-press"
+              >
+                Reload Workspace
+              </button>
+              <button
+                type="button"
+                onClick={() => void this.handleEmergencyBackup()}
+                className="px-4 py-2 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[12px] font-medium cursor-pointer btn-press"
+              >
+                Download Recovery JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => void this.handleResetCacheAndReload()}
+                className="px-3.5 py-2 rounded-full text-[11.5px] text-[var(--accent-coral)] hover:bg-[var(--accent-coral-soft)] font-medium cursor-pointer"
+              >
+                Reset Local Cache
+              </button>
+            </div>
           </div>
         </div>
       );

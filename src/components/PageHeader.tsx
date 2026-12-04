@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { CaretRight } from '@phosphor-icons/react';
 
 interface PageHeaderProps {
@@ -6,6 +6,7 @@ interface PageHeaderProps {
   title: string;
   lowStockCount: number;
   totalUnits: number;
+  totalSkus?: number;
 }
 
 export const PageHeader: React.FC<PageHeaderProps> = ({
@@ -13,11 +14,46 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   lowStockCount,
   totalUnits,
+  totalSkus = 10,
 }) => {
+  const lowPct = useMemo(() => {
+    const denom = Math.max(1, totalSkus);
+    return Math.min(100, Math.max(0, Math.round((lowStockCount / denom) * 100)));
+  }, [lowStockCount, totalSkus]);
+
+  const breadcrumbSchema = useMemo(
+    () =>
+      JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: breadcrumbs.map((name, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name,
+        })),
+      }),
+    [breadcrumbs]
+  );
+
+  useEffect(() => {
+    const id = 'erp-breadcrumb-jsonld';
+    let script = document.getElementById(id) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = id;
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = breadcrumbSchema;
+  }, [breadcrumbSchema]);
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
       <div>
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)] mb-1">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)] mb-1"
+        >
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
             return (
@@ -51,8 +87,14 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             </div>
           </div>
           <div className="w-12 h-1.5 rounded-full bg-[var(--bg-surface-muted)] overflow-hidden flex">
-            <span className="h-full w-4/5 bg-[var(--accent-emerald)]" />
-            <span className="h-full w-1/5 bg-[var(--accent-coral)]" />
+            <span
+              className="h-full bg-[var(--accent-emerald)]"
+              style={{ width: `${100 - lowPct}%` }}
+            />
+            <span
+              className="h-full bg-[var(--accent-coral)]"
+              style={{ width: `${lowPct}%` }}
+            />
           </div>
         </div>
       </div>

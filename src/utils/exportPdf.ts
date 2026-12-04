@@ -65,11 +65,11 @@ export function buildInvoicePdfBytes(invoice: Invoice): Uint8Array {
   }
 
   let y = 52;
-  pdf.setFillColor(243, 245, 248);
+  pdf.setFillColor(249, 245, 235);
   pdf.rect(14, y - 4.5, 182, 7, 'F');
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(9);
-  pdf.setTextColor(15, 42, 77);
+  pdf.setTextColor(24, 27, 32);
   pdf.text('S.No', 16, y);
   pdf.text('Product Name & Size', 28, y);
   pdf.text('Qty / Wt', 124, y);
@@ -97,7 +97,7 @@ export function buildInvoicePdfBytes(invoice: Invoice): Uint8Array {
   });
 
   y += 4;
-  pdf.setDrawColor(15, 42, 77);
+  pdf.setDrawColor(24, 27, 32);
   pdf.line(14, y, 196, y);
   y += 7;
   pdf.setFont('helvetica', 'bold');
@@ -112,7 +112,7 @@ export function buildInvoicePdfBytes(invoice: Invoice): Uint8Array {
 
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(8.5);
-  pdf.setTextColor(15, 42, 77);
+  pdf.setTextColor(24, 27, 32);
   pdf.line(14, 268, 60, 268);
   pdf.text('Receiver Sign', 37, 273, { align: 'center' });
   pdf.line(150, 268, 196, 268);

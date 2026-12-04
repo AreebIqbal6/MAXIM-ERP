@@ -22,6 +22,7 @@ import { SlidingTabs } from '../components/SlidingTabs';
 import { ReceiptModal } from '../components/ReceiptModal';
 import { buildWhatsAppUrl, generateInvoiceWhatsAppText } from '../utils/whatsapp';
 import { isEditableTarget } from '../utils/keyboard';
+import { addDaysToIso, getKarachiTodayIso } from '../utils/date';
 
 type InvoiceTab = 'desk' | 'builder' | 'aging' | 'reminders';
 type DeskFilter = 'all' | 'overdue' | 'partial' | 'paid';
@@ -73,9 +74,10 @@ export const InvoiceView: React.FC<{
   const [customerId, setCustomerId] = useState(customers[1]?.id ?? customers[0]?.id ?? '');
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Bank' | 'Credit'>('Cash');
   const [paidAmount, setPaidAmount] = useState('');
-  const [date, setDate] = useState('2026-12-01');
-  const [dueDate, setDueDate] = useState('2026-12-15');
+  const [date, setDate] = useState(() => getKarachiTodayIso());
+  const [dueDate, setDueDate] = useState(() => addDaysToIso(getKarachiTodayIso(), 14));
   const [skuScanInput, setSkuScanInput] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [lines, setLines] = useState<DraftLine[]>([
     {
       key: 'l-1',
@@ -142,6 +144,24 @@ export const InvoiceView: React.FC<{
 
   const invoiceSubtotal = lineCalculations.reduce((s, r) => s + r.amounts.lineTotal, 0);
   const invoiceProfit = lineCalculations.reduce((s, r) => s + r.amounts.lineProfit, 0);
+
+  // Warn before accidentally refreshing or closing mid-bill when lines were customized
+  const hasUnsavedBuilderDraft =
+    activeTab === 'builder' &&
+    (lines.length > 1 ||
+      lines[0]?.qty !== 2 ||
+      lines[0]?.productId !== (firstProd?.id ?? '') ||
+      Boolean(paidAmount));
+
+  useEffect(() => {
+    if (!hasUnsavedBuilderDraft) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedBuilderDraft]);
 
   const addDraftLine = useCallback(() => {
     const p = products[0];
@@ -285,41 +305,47 @@ export const InvoiceView: React.FC<{
 
   const handleBuilderSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (document.activeElement?.getAttribute('data-sku-scanner') === 'true') {
       return;
     }
-    const numericPaid =
-      paymentMethod === 'Credit'
-        ? Number(paidAmount || 0)
-        : Number(paidAmount || invoiceSubtotal);
+    setIsSubmitting(true);
+    try {
+      const numericPaid =
+        paymentMethod === 'Credit'
+          ? Number(paidAmount || 0)
+          : Number(paidAmount || invoiceSubtotal);
 
-    const res = createInvoice({
-      customerId,
-      paymentMethod:
-        selectedBuilderCustomer?.isWalking && paymentMethod === 'Credit' ? 'Cash' : paymentMethod,
-      paidAmount: numericPaid,
-      date,
-      dueDate: paymentMethod === 'Credit' ? dueDate : undefined,
-      lines: lines.map((l) => ({
-        productId: l.productId,
-        godam: l.godam,
-        unitMode: l.unitMode,
-        qty: l.qty,
-        weightKg: l.weightKg,
-        sellRate: l.sellRate,
-      })),
-    });
+      const res = createInvoice({
+        customerId,
+        paymentMethod:
+          selectedBuilderCustomer?.isWalking && paymentMethod === 'Credit' ? 'Cash' : paymentMethod,
+        paidAmount: numericPaid,
+        date,
+        dueDate: paymentMethod === 'Credit' ? dueDate : undefined,
+        lines: lines.map((l) => ({
+          productId: l.productId,
+          godam: l.godam,
+          unitMode: l.unitMode,
+          qty: l.qty,
+          weightKg: l.weightKg,
+          sellRate: l.sellRate,
+        })),
+      });
 
-    if (res.ok) {
-      onShowToast(res.message);
-      setPaidAmount('');
-      if (res.invoice) {
-        setSelectedInvoiceId(res.invoice.id);
-        setActiveTab('desk');
-        setActiveReceipt(res.invoice);
+      if (res.ok) {
+        onShowToast(res.message);
+        setPaidAmount('');
+        if (res.invoice) {
+          setSelectedInvoiceId(res.invoice.id);
+          setActiveTab('desk');
+          setActiveReceipt(res.invoice);
+        }
+      } else {
+        onShowToast(res.error);
       }
-    } else {
-      onShowToast(res.error);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -346,7 +372,7 @@ export const InvoiceView: React.FC<{
       amount: amt,
       method: quickPayMethod,
       entryType: 'Payment',
-      date: '2026-12-01',
+      date: getKarachiTodayIso(),
       note: `Settlement against ${selectedInvoice.id}`,
     });
     if (res.ok) {
@@ -1287,11 +1313,11 @@ export const InvoiceView: React.FC<{
                 )}
                 <button
                   type="submit"
-                  disabled={hasInsufficientGodamLine}
+                  disabled={hasInsufficientGodamLine || isSubmitting}
                   title="Shortcut: Ctrl+Enter"
                   className="px-4 py-2 rounded-full bg-[var(--brand-crimson)] hover:bg-[var(--brand-crimson-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[12.5px] font-semibold cursor-pointer btn-press shadow-xs"
                 >
-                  Post Invoice [Ctrl+Enter]
+                  {isSubmitting ? 'Saving...' : 'Post Invoice [Ctrl+Enter]'}
                 </button>
               </div>
             </div>
