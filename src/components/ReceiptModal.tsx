@@ -257,9 +257,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <img
                   src="/brand/umair-autos-logo.png"
                   alt="Umair Autos"
-                  width={150}
-                  height={33}
-                  className="h-8 w-auto mx-auto object-contain mb-1"
+                  width={180}
+                  height={26}
+                  className="h-7 w-auto mx-auto object-contain mb-1"
                 />
                 <div className="font-bold text-[12px] text-[#181b20]">
                   UMAIR AUTOS &middot; KARACHI
@@ -361,9 +361,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                           <img
                             src="/brand/umair-autos-logo.png"
                             alt="Umair Autos — Wholesale Radiator Dealer"
-                            width={195}
-                            height={42}
-                            className="h-10 sm:h-11 w-auto object-contain"
+                            width={240}
+                            height={35}
+                            className="h-9 sm:h-10 w-auto object-contain"
                           />
                         </div>
 

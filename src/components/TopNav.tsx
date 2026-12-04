@@ -156,9 +156,9 @@ export const TopNav: React.FC<TopNavProps> = ({
         <img
           src={theme === 'dark' ? '/brand/umair-autos-logo-dark.png' : '/brand/umair-autos-logo.png'}
           alt="Umair Autos — Wholesale Radiator Dealer"
-          width={185}
-          height={40}
-          className="h-9 sm:h-10 w-auto object-contain transition-transform duration-150 group-active:scale-95"
+          width={222}
+          height={32}
+          className="h-7 sm:h-8 w-auto object-contain transition-transform duration-150 group-active:scale-95"
         />
       </button>
 
